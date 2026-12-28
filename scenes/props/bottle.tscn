@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/props/bottle.gd" id="1_qml5v"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_trmt5"]
+friction = 0.8
+bounce = 0.18
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_acd8v"]
+albedo_color = Color(0.16, 0.5, 0.28, 1)
+metallic = 0.25
+roughness = 0.15
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gr7us"]
+material = SubResource("StandardMaterial3D_acd8v")
+top_radius = 0.05
+bottom_radius = 0.06
+height = 0.2
+radial_segments = 14
+rings = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_57qp1"]
+albedo_color = Color(0.93, 0.88, 0.74, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_kp3if"]
+material = SubResource("StandardMaterial3D_57qp1")
+top_radius = 0.0535
+bottom_radius = 0.0585
+height = 0.075
+radial_segments = 14
+rings = 2
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_u8ahd"]
+material = SubResource("StandardMaterial3D_acd8v")
+top_radius = 0.021
+bottom_radius = 0.03
+height = 0.09
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rtgy8"]
+albedo_color = Color(0.78, 0.6, 0.36, 1)
+roughness = 0.85
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pnduc"]
+material = SubResource("StandardMaterial3D_rtgy8")
+top_radius = 0.023
+bottom_radius = 0.023
+height = 0.035
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gs0mb"]
+radius = 0.058
+height = 0.34
+
+[node name="Bottle" type="RigidBody3D" unique_id=1413665218]
+collision_layer = 4
+mass = 0.35
+physics_material_override = SubResource("PhysicsMaterial_trmt5")
+linear_damp = 0.05
+angular_damp = 0.6
+script = ExtResource("1_qml5v")
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=238517330]
+mesh = SubResource("CylinderMesh_gr7us")
+
+[node name="Label" type="MeshInstance3D" parent="." unique_id=1990808896]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.008, 0)
+mesh = SubResource("CylinderMesh_kp3if")
+
+[node name="Neck" type="MeshInstance3D" parent="." unique_id=1916411606]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.145, 0)
+mesh = SubResource("CylinderMesh_u8ahd")
+
+[node name="Cork" type="MeshInstance3D" parent="." unique_id=890689690]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.205, 0)
+mesh = SubResource("CylinderMesh_pnduc")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=1737598181]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+shape = SubResource("CapsuleShape3D_gs0mb")

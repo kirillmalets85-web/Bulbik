@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player.gd" id="1_3e8k0"]
+[ext_resource type="PackedScene" path="res://scenes/player/bulbik_visual.tscn" id="2_v8csn"]
+[ext_resource type="Script" path="res://scripts/player/bulbik_animator.gd" id="3_n3fxb"]
+[ext_resource type="Script" path="res://scripts/core/state_machine.gd" id="4_325al"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_xg323"]
+radius = 0.25
+height = 0.8
+
+[node name="BulbikPlayer" type="CharacterBody3D" unique_id=510335753]
+floor_max_angle = 0.9075712
+floor_snap_length = 0.3
+script = ExtResource("1_3e8k0")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=742162039]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+shape = SubResource("CapsuleShape3D_xg323")
+
+[node name="Visual" type="Node3D" parent="." unique_id=75839244]
+
+[node name="BulbikVisual" type="Node3D" parent="Visual" unique_id=349017020 instance=ExtResource("2_v8csn")]
+script = ExtResource("3_n3fxb")
+
+[node name="CarryAnchor" type="Node3D" parent="Visual" unique_id=1439145662]
+transform = Transform3D(0.9702957, 0.2419219, 0, -0.2419219, 0.9702957, 0, 0, 0, 1, 0.28, 0.36, -0.14)
+
+[node name="StateMachine" type="Node" parent="." unique_id=368305004]
+script = ExtResource("4_325al")
