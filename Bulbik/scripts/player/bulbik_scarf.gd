@@ -1,6 +1,7 @@
 class_name BulbikScarf
 extends Node3D
-## Жёлтый шарф Бульбика: воротник-кольцо, узел и два конца с бахромой.
+## Жёлтый шарф Бульбика: воротник-кольцо, узел под подбородком, два конца
+## на груди и накидка на спине.
 ##
 ## Два конца висят спереди (их видно в меню, где герой стоит лицом к камере),
 ## а третий конец-накидка свисает по спине — её видно в игре, где камера
@@ -12,42 +13,61 @@ extends Node3D
 ## bulbik_animator.gd сам подставит позу кости, чтобы шарф наклонялся вместе
 ## с корпусом (в позе меню, беге, на похоронах — везде).
 ##
-## Концы шарфа лежат в отдельном узле и качаются: вокруг узла, а не вокруг
-## центра модели, поэтому они висят, как настоящая ткань.
+## Все размеры сняты по самой модели: дорожка воротника лежит ровно по
+## поверхности туловища (спереди-сзади 0.240, по бокам 0.254), поэтому шарф
+## обхватывает героя, а не режет его. Концы и накидка висят в 1.5–2.5 см от
+## тела, чтобы не проваливаться в живот и спину.
+##
+## Материал без освещения (unshaded): в сумерках и на ночных уровнях жёлтый
+## иначе уходит в болотный. Объём рисуется затенением в цветах вершин.
 
 ## Центр воротника в пространстве модели (чуть ниже шеи).
 const CENTER := Vector3(0.0254, 0.525, -0.002)
 ## Точка узла на груди — вокруг неё качаются передние концы.
-const PIVOT := Vector3(0.2754, 0.503, -0.002)
+const PIVOT := Vector3(0.3020, 0.498, -0.002)
 ## Точка под воротником на спине — вокруг неё качается накидка.
-const PIVOT_BACK := Vector3(-0.2246, 0.535, -0.002)
+const PIVOT_BACK := Vector3(-0.2560, 0.516, -0.002)
 
-const YELLOW := Color(0.98, 0.80, 0.13)
-const DARK := Color(0.86, 0.63, 0.07)
-const KNOT_COLOR := Color(0.95, 0.74, 0.10)
+## Дорожка воротника: радиус спереди-назад (вдоль X) и по бокам (вдоль Z).
+const R_FB := 0.240
+const R_LAT := 0.254
+## Толщина кольца: наружу и по высоте.
+const TUBE := 0.042
+const TUBE_V := 0.046
+
+const YELLOW := Color(1.00, 0.83, 0.06)
+const DARK := Color(0.90, 0.66, 0.03)
+const KNOT_COLOR := Color(0.97, 0.76, 0.06)
+
+## Узел: чуть сплюснутая сфера на передней стенке воротника (локальные оси).
+const KNOT := Vector3(0.0, -0.030, -0.2766)
+const KNOT_RADIUS := 0.042
 
 ## Спина конца шарфа: (z — назад, y — вверх) в локальных координатах.
 const SPINE_A := [
-	Vector2(-0.226, -0.005), Vector2(-0.246, -0.070), Vector2(-0.257, -0.130),
-	Vector2(-0.263, -0.190), Vector2(-0.261, -0.250), Vector2(-0.249, -0.305),
-	Vector2(-0.230, -0.350),
+	Vector2(-0.2926, -0.045), Vector2(-0.2976, -0.075), Vector2(-0.3016, -0.110),
+	Vector2(-0.3036, -0.150), Vector2(-0.3016, -0.190), Vector2(-0.2966, -0.220),
+	Vector2(-0.2886, -0.250),
 ]
-const WIDTHS_A := [0.118, 0.118, 0.115, 0.112, 0.108, 0.104, 0.098]
-const XS_A := [0.0, -0.006, -0.012, -0.020, -0.028, -0.034, -0.038]
+const WIDTHS_A := [0.108, 0.110, 0.110, 0.108, 0.104, 0.100, 0.094]
+const XS_A := [0.0, -0.006, -0.012, -0.018, -0.024, -0.028, -0.030]
 const SPINE_B := [
-	Vector2(-0.230, 0.000), Vector2(-0.252, -0.060), Vector2(-0.266, -0.110),
-	Vector2(-0.272, -0.160), Vector2(-0.270, -0.205), Vector2(-0.257, -0.250),
+	Vector2(-0.2906, -0.030), Vector2(-0.2966, -0.060), Vector2(-0.3016, -0.100),
+	Vector2(-0.3036, -0.140), Vector2(-0.3006, -0.180), Vector2(-0.2946, -0.215),
 ]
-const WIDTHS_B := [0.112, 0.112, 0.109, 0.106, 0.102, 0.096]
-const XS_B := [0.0, 0.008, 0.014, 0.020, 0.026, 0.030]
+const WIDTHS_B := [0.104, 0.106, 0.106, 0.104, 0.100, 0.094]
+const XS_B := [0.0, 0.008, 0.014, 0.020, 0.024, 0.026]
 ## Накидка на спине — шире и свисает от воротника вниз.
 const SPINE_C := [
-	Vector2(0.248, 0.015), Vector2(0.262, -0.035), Vector2(0.278, -0.080),
-	Vector2(0.292, -0.125), Vector2(0.300, -0.170), Vector2(0.298, -0.215),
-	Vector2(0.288, -0.255),
+	Vector2(0.2814, -0.010), Vector2(0.2964, -0.055), Vector2(0.3094, -0.100),
+	Vector2(0.3134, -0.145), Vector2(0.3134, -0.185), Vector2(0.3114, -0.215),
+	Vector2(0.3054, -0.235),
 ]
-const WIDTHS_C := [0.130, 0.132, 0.130, 0.126, 0.120, 0.112, 0.104]
-const XS_C := [0.0, -0.014, -0.026, -0.034, -0.040, -0.042, -0.040]
+const WIDTHS_C := [0.132, 0.148, 0.156, 0.154, 0.146, 0.136, 0.120]
+const XS_C := [0.0, -0.010, -0.018, -0.024, -0.028, -0.030, -0.030]
+
+## Направление света для запечённого затенения (в пространстве модели).
+const LIGHT := Vector3(0.32, 0.84, 0.44)
 
 static var cloth: StandardMaterial3D
 
@@ -75,13 +95,13 @@ func build() -> void:
 	# Передние концы: два, качаются вокруг узла на груди.
 	var front := SurfaceTool.new()
 	front.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tail(front, -0.086, SPINE_A, WIDTHS_A, XS_A, 0.30, PIVOT)
-	_tail(front, 0.078, SPINE_B, WIDTHS_B, XS_B, -0.26, PIVOT)
+	_tail(front, -0.086, SPINE_A, WIDTHS_A, XS_A, 0.28, PIVOT)
+	_tail(front, 0.078, SPINE_B, WIDTHS_B, XS_B, -0.24, PIVOT)
 	_tails = _hang("Tails", PIVOT, front.commit())
 	# Накидка на спине качается вокруг своей точки под воротником.
 	var back := SurfaceTool.new()
 	back.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tail(back, 0.0, SPINE_C, WIDTHS_C, XS_C, -0.18, PIVOT_BACK)
+	_tail(back, 0.0, SPINE_C, WIDTHS_C, XS_C, -0.16, PIVOT_BACK)
 	_drape = _hang("Drape", PIVOT_BACK, back.commit())
 
 
@@ -100,33 +120,29 @@ func _hang(node_name: String, pivot: Vector3, mesh: Mesh) -> Node3D:
 	return swing
 
 
-## Лёгкое покачивание концов. Скорость дыхания, а не бега: шарф не должен
-## развеваться, как флаг, — герой всё-таки идёт по улице.
+## Лёгкое покачивание концов. Размах маленький: концы висят в паре сантиметров
+## от тела, и качание не должно загонять их обратно в туловище.
 func _process(delta: float) -> void:
 	if _tails == null:
 		return
 	_time += delta
 	_tails.rotation = Vector3(
-		sin(_time * 2.3) * 0.045,
+		sin(_time * 2.3) * 0.020,
 		0.0,
-		sin(_time * 1.7 + 0.7) * 0.075
+		sin(_time * 1.7 + 0.7) * 0.030
 	)
 	if _drape != null:
 		_drape.rotation = Vector3(
-			sin(_time * 2.0 + 1.3) * 0.05,
+			sin(_time * 2.0 + 1.3) * 0.025,
 			0.0,
-			sin(_time * 1.6 + 2.1) * 0.045
+			sin(_time * 1.6 + 2.1) * 0.030
 		)
 
 
 # --- Детали шарфа -----------------------------------------------------------
 
-## Воротник: кольцо вокруг шеи, полосатое, слегка сплюснутое спереди.
+## Воротник: полосатое кольцо вокруг шеи, прижатое к туловищу.
 func _collar(st: SurfaceTool) -> void:
-	var big := 0.232
-	var tube := 0.042
-	var tube_v := 0.040
-	var squash := 0.90
 	var segs := 36
 	var tsegs := 10
 	for i in segs:
@@ -140,45 +156,47 @@ func _collar(st: SurfaceTool) -> void:
 				col = YELLOW
 			var am := (a0 + a1) * 0.5
 			var bm := (b0 + b1) * 0.5
-			# Наружу от средней линии кольца: подсказка для нормалей.
-			var hint := _dir(Vector3(
-				cos(bm) * cos(am), sin(bm) * 0.95, cos(bm) * sin(am)))
-			_quad(st, _ring(a0, b0, big, tube, tube_v, squash),
-				_ring(a1, b0, big, tube, tube_v, squash),
-				_ring(a1, b1, big, tube, tube_v, squash),
-				_ring(a0, b1, big, tube, tube_v, squash), col, hint)
+			# Наружу от дорожки кольца: подсказка для нормалей.
+			var hint := Vector3(
+				-cos(bm) * cos(am), (TUBE_V / TUBE) * sin(bm), cos(bm) * sin(am)
+			).normalized()
+			_quad(st, _ring(a0, b0), _ring(a1, b0), _ring(a1, b1), _ring(a0, b1), col, hint)
 
 
-func _ring(a: float, b: float, big: float, tube: float, tube_v: float, squash: float) -> Vector3:
-	var rr := big + tube * cos(b)
-	var yy := tube_v * sin(b)
-	return _model(Vector3(rr * cos(a), yy, rr * sin(a) * squash))
+## Точка на кольце: a — вокруг тела (0 — перёд), b — вокруг трубки.
+func _ring(a: float, b: float) -> Vector3:
+	var rr := TUBE * cos(b)
+	var yy := TUBE_V * sin(b)
+	return Vector3(
+		-(R_FB + rr) * cos(a) + CENTER.x,
+		yy + CENTER.y,
+		(R_LAT + rr) * sin(a) + CENTER.z
+	)
 
 
 ## Узел: маленькая сплюснутая сфера под подбородком.
 func _knot(st: SurfaceTool) -> void:
-	var knot := Vector3(0.0, -0.022, -0.250)
-	var radius := 0.050
+	var radius := KNOT_RADIUS
 	var rings := 6
 	var segs := 10
-	var center := _model(knot)
+	var center := _model(KNOT)
 	for i in rings:
 		var p0 := PI * i / rings
 		var p1 := PI * (i + 1) / rings
 		for j in segs:
 			var a0 := TAU * j / segs
 			var a1 := TAU * (j + 1) / segs
-			var q0 := _sphere(knot, radius, p0, a0)
-			var q1 := _sphere(knot, radius, p0, a1)
-			var q2 := _sphere(knot, radius, p1, a1)
-			var q3 := _sphere(knot, radius, p1, a0)
+			var q0 := _sphere(KNOT, radius, p0, a0)
+			var q1 := _sphere(KNOT, radius, p0, a1)
+			var q2 := _sphere(KNOT, radius, p1, a1)
+			var q3 := _sphere(KNOT, radius, p1, a0)
 			_quad(st, q0, q1, q2, q3, KNOT_COLOR, (q0 + q1 + q2 + q3) * 0.25 - center)
 
 
 func _sphere(center: Vector3, radius: float, p: float, a: float) -> Vector3:
 	return _model(center + Vector3(
 		radius * sin(p) * cos(a),
-		radius * 0.8 * cos(p),
+		radius * 0.78 * cos(p),
 		radius * sin(p) * sin(a)))
 
 
@@ -283,8 +301,11 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col:
 	_tri(st, a, c, d, col, hint)
 
 
+## Затенение запекается прямо в цвет вершины: материал не зависит от света
+## уровня, поэтому шарф всегда остаётся жёлтым.
 func _vertex(st: SurfaceTool, point: Vector3, col: Color, normal: Vector3) -> void:
-	st.set_color(col)
+	var shade := 0.80 + 0.35 * maxf(normal.dot(LIGHT), 0.0)
+	st.set_color(Color(col.r * shade, col.g * shade, col.b * shade))
 	st.set_normal(normal)
 	st.add_vertex(point)
 
@@ -292,11 +313,10 @@ func _vertex(st: SurfaceTool, point: Vector3, col: Color, normal: Vector3) -> vo
 func _cloth() -> StandardMaterial3D:
 	if cloth == null:
 		cloth = StandardMaterial3D.new()
+		cloth.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		cloth.vertex_color_use_as_albedo = true
 		cloth.vertex_color_is_srgb = true
-		cloth.roughness = 0.6
-		cloth.emission_enabled = true
-		cloth.emission = Color(0.95, 0.78, 0.18)
-		cloth.emission_energy_multiplier = 0.12
+		cloth.albedo_color = Color(1.0, 1.0, 1.0)
+		cloth.roughness = 0.7
 		cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return cloth
