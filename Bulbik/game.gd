@@ -9,6 +9,7 @@ const END=[0,56,60,23,25,20,0]
 const STOPS=[15.0,36.0]
 const AUTOS=[[-3.75,6],[2.96,24],[-2.3,30],[3.82,45],[-3.98,50]]
 const NPC=[4.5,9.5,20.9,27,31.3,41.8,47.89,52.83]
+const CARS=["3a76d6","cf3b2e","e9e5da","2f8f63","e0a52a","6d7280","8b3fb8","1b2a3a"]
 const ICE=[[0,7,1.55],[-4.8,10,1.22],[4,13,2],[-1.65,16,1.64],[-5.6,19,1.32],[1.37,21,1.62],[5.52,22,1.5],[-3.3,26,2.05],[3.41,30,1.65],[-.22,32,1.11],[-5,34,1.81],[-2,38,1.92],[3.78,39,1.77],[.71,44,1.91],[-5.8,45,1.37],[5.28,48,1.6],[-2.27,50,1.67],[2.5,54,1.2]]
 @onready var cam=$Camera3D
 @onready var actor=$Actor
@@ -50,6 +51,9 @@ var fall_x=0.0
 var test=false
 var sounds={}
 var flakes
+var minions={}
+var guests={}
+var cars={}
 
 func _ready():
 	test="test" in OS.get_cmdline_user_args()
@@ -103,6 +107,7 @@ func start(level):
 	obj.clear()
 	for o in world.find_children("*","Node3D",true,false):
 		if not o is GeometryInstance3D: obj[String(o.name)]=o
+	dress_world()
 	var env=Environment.new()
 	var tint=Color(["ffdbab","ffddba","bfeaff","fff4d6","ffe1b4","ffa780","9891cc"][lv])
 	env.background_mode=Environment.BG_COLOR
@@ -232,7 +237,71 @@ func streets():
 		var t=time*(.38+i%3*.089)+1.62+i*1.48
 		var npc=obj["npc"+str(i)]
 		npc.position.x=lerpf(-2.1 if i==0 else -.58 if i==4 else -5.16,5.16,.5+.5*sin(t))
-		npc.rotation.y=PI/2 if cos(t)>0 else -PI/2
+		var minion=minions.get("npc"+str(i))
+		if minion:
+			# Перед миньона смотрит туда, куда он идёт, а не наоборот.
+			minion.set_travel(signf(cos(t)),clampf(absf(cos(t))*1.3,.35,1.0))
+
+## Одеты все уровни сразу: старые запечённые прохожие и коробки-машины
+## заменяются на миньонов и новые машинки, а сами узлы npc/car/van/guest
+## остаются на месте — по ним считаются столкновения и светофоры.
+func dress_world():
+	minions.clear()
+	guests.clear()
+	cars.clear()
+	for i in 8:
+		var node=obj.get("npc"+str(i))
+		if node==null: continue
+		clear_children(node)
+		node.rotation=Vector3.ZERO
+		var minion=MinionWalker.new()
+		minion.name="Minion"
+		minion.height=1.24+float(i%3)*.06
+		minion.phase=float(i)*.83
+		node.add_child(minion)
+		minions["npc"+str(i)]=minion
+	for i in 6:
+		var node=obj.get("guest"+str(i))
+		if node==null: continue
+		clear_children(node)
+		node.rotation=Vector3.ZERO
+		var minion=MinionWalker.new()
+		minion.name="Guest"
+		minion.height=1.18+float(i%2)*.06
+		minion.phase=1.7+float(i)*.61
+		minion.bow=5.0
+		node.add_child(minion)
+		guests["guest"+str(i)]=minion
+	for i in 8:
+		var node=obj.get("car"+str(i))
+		if node==null: continue
+		clear_children(node)
+		# Чётные пары (k=0) едут вправо, остальные влево — так же, как в streets().
+		node.rotation.y=-PI/2 if i/2%2==0 else PI/2
+		var car=CarVisual.new()
+		car.name="Car"
+		car.paint=Color(CARS[i%len(CARS)])
+		car.speed=12.0
+		node.add_child(car)
+		cars["car"+str(i)]=car
+	var van=obj.get("van")
+	if van!=null:
+		clear_children(van)
+		van.rotation.y=-PI/2
+		var car=CarVisual.new()
+		car.name="Van"
+		car.van=true
+		car.paint=Color("e2a347")
+		car.speed=22.0
+		van.add_child(car)
+
+func clear_children(node):
+	for child in node.get_children():
+		# Убираем запись только если она указывает именно на этого ребёнка:
+		# имена вроде "shadow" могут встречаться у разных объектов.
+		if obj.get(String(child.name))==child: obj.erase(String(child.name))
+		node.remove_child(child)
+		child.free()
 
 func walk(dt,axis):
 	var slow=brake or Input.is_physical_key_pressed(KEY_SPACE)
@@ -583,7 +652,10 @@ func funeral_pose():
 	obj.lid.visible=lower>.67
 	obj.lid.position.y=.68+3.6*(1-smoothstep(.67,1,lower))
 	for i in 6:
-		obj["guest"+str(i)].position.z=.39-floor(i/2.0)*1.58-7.3*travel
+		var guest=obj["guest"+str(i)]
+		guest.position.z=.39-floor(i/2.0)*1.58-7.3*travel
+		var minion=guests.get("guest"+str(i))
+		if minion: minion.face_towards(obj.grave.global_position)
 	actor.position=obj.grave.position+Vector3(0,.85,.86)
 	actor.quaternion=Basis(Vector3.LEFT,Vector3.FORWARD,Vector3.DOWN).get_rotation_quaternion()
 	actor.visible=lower<.99

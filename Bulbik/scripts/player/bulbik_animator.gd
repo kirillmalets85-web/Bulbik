@@ -7,6 +7,8 @@ extends Node3D
 ## достаточно нового состояния, которое вернёт свой PoseTarget.
 
 @export var blend_speed := 14.0
+## Надеть жёлтый шарф (BulbikScarf). Выключается для отладки без шарфа.
+@export var scarf := true
 
 const B_HIPS := &"Hips"
 const B_SPINE := &"Spine"
@@ -36,6 +38,10 @@ const BONE_NAMES: Array[StringName] = [
 ]
 
 var _skeleton: Skeleton3D
+var _model: Node3D
+var _scarf: BulbikScarf
+var _scarf_bone := -1
+var _scarf_rest := Transform3D.IDENTITY
 var _bones: Dictionary = {}
 var _current := PoseTarget.new()
 var _target := PoseTarget.new()
@@ -55,7 +61,10 @@ func _ready() -> void:
 			_bones[bone_key] = idx
 		else:
 			push_warning("BulbikAnimator: кость mixamorig_%s не найдена" % bone_key)
+	_model = get_node_or_null("Model") as Node3D
 	_apply_skeleton(_current)
+	if scarf:
+		_wear_scarf()
 
 
 ## Задать целевую позу (обычно вызывается игроком из текущего состояния).
@@ -69,6 +78,7 @@ func apply_now(pose: PoseTarget) -> void:
 	_current.copy_from(pose)
 	_apply_visual_transform()
 	_apply_skeleton(_current)
+	_update_scarf()
 
 
 func current_pose() -> PoseTarget:
@@ -98,6 +108,34 @@ func _process(delta: float) -> void:
 		_phase = fposmod(_phase + delta * TAU * _current.cycle_speed, TAU)
 	_apply_visual_transform()
 	_apply_skeleton(_current)
+	_update_scarf()
+
+
+## Шарф висит на груди. Крепим его к кости Spine2: считаем позу этой кости
+## в пространстве модели и переносим на шарф, поэтому он наклоняется вместе
+## с корпусом, но не дёргается при повороте или сжатии всего героя.
+func _wear_scarf() -> void:
+	if _model == null or _skeleton == null:
+		return
+	_scarf_bone = _skeleton.find_bone("mixamorig_Spine2")
+	if _scarf_bone < 0:
+		push_warning("BulbikAnimator: нет кости Spine2 — шарф не надет")
+		return
+	_scarf_rest = _skeleton.get_bone_global_rest(_scarf_bone).affine_inverse()
+	_scarf = BulbikScarf.new()
+	_scarf.name = "Scarf"
+	_model.add_child(_scarf)
+	_update_scarf()
+
+
+func _update_scarf() -> void:
+	if _scarf == null or _scarf_bone < 0:
+		return
+	# Переводим позу кости в пространство модели: Model может быть повёрнут
+	# или масштабирован, а шарф нарисован прямо в координатах модели.
+	var to_model := _model.global_transform.affine_inverse() * _skeleton.global_transform
+	var pose := _skeleton.get_bone_global_pose(_scarf_bone)
+	_scarf.transform = to_model * pose * _scarf_rest * to_model.affine_inverse()
 
 
 func _apply_visual_transform() -> void:
