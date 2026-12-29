@@ -72,24 +72,25 @@ func build() -> void:
 	collar_node.mesh = collar.commit()
 	collar_node.material_override = _cloth()
 	add_child(collar_node)
-	_tails = _swing("Tails", PIVOT, [
-		[-0.086, SPINE_A, WIDTHS_A, XS_A, 0.30],
-		[0.078, SPINE_B, WIDTHS_B, XS_B, -0.26],
-	])
-	_drape = _swing("Drape", PIVOT_BACK, [[0.0, SPINE_C, WIDTHS_C, XS_C, -0.18]])
+	# Передние концы: два, качаются вокруг узла на груди.
+	var front := SurfaceTool.new()
+	front.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tail(front, -0.086, SPINE_A, WIDTHS_A, XS_A, 0.30, PIVOT)
+	_tail(front, 0.078, SPINE_B, WIDTHS_B, XS_B, -0.26, PIVOT)
+	_tails = _hang("Tails", PIVOT, front.commit())
+	# Накидка на спине качается вокруг своей точки под воротником.
+	var back := SurfaceTool.new()
+	back.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tail(back, 0.0, SPINE_C, WIDTHS_C, XS_C, -0.18, PIVOT_BACK)
+	_drape = _hang("Drape", PIVOT_BACK, back.commit())
 
 
-## Свободно висящая часть шарфа: меш строится относительно точки вращения,
-## узел ставится в неё же, а меш внутри сдвигается обратно — качание идёт
-## вокруг узла, как у настоящей ткани.
-func _swing(node_name: String, pivot: Vector3, ribbons: Array) -> Node3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for r in ribbons:
-		_tail(st, r[0], r[1], r[2], r[3], r[4], pivot)
+## Повесить готовый меш на точку вращения: вершины построены относительно
+## pivot, поэтому узел ставится в pivot и качается вокруг него, как ткань.
+func _hang(node_name: String, pivot: Vector3, mesh: Mesh) -> Node3D:
 	var mesh_node := MeshInstance3D.new()
 	mesh_node.name = node_name
-	mesh_node.mesh = st.commit()
+	mesh_node.mesh = mesh
 	mesh_node.material_override = _cloth()
 	var swing := Node3D.new()
 	swing.name = node_name + "Sway"

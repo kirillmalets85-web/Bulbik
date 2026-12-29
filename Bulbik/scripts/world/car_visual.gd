@@ -109,8 +109,8 @@ func _build_wheels() -> void:
 	var half_x := 0.98 if van else 0.90
 	var half_z := 1.52 if van else 1.34
 	var mesh := _wheel()
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
 			var wheel := MeshInstance3D.new()
 			wheel.name = "Wheel"
 			wheel.mesh = mesh
@@ -141,7 +141,7 @@ func _build_car(body: SurfaceTool, glow: SurfaceTool) -> void:
 		Vector2(-0.36, 1.37), Vector2(0.02, 1.40), Vector2(0.40, 1.40),
 		Vector2(0.62, 1.36), Vector2(0.80, 1.22), Vector2(0.92, 1.06),
 	]
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		var sill := sx * (_half_width(1.0, false) + 0.006)
 		for i in band.size() - 1:
 			var z0: float = band[i].x
@@ -161,7 +161,7 @@ func _build_car(body: SurfaceTool, glow: SurfaceTool) -> void:
 	_box(body, Vector3(0.0, 0.42, 2.12), Vector3(1.86, 0.20, 0.16), TRIM)
 	_box(body, Vector3(0.0, 0.66, -2.155), Vector3(1.12, 0.16, 0.05), TRIM)
 	# Фары, поворотники и стопы светятся.
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_box(glow, Vector3(sx * 0.60, 0.79, -2.115), Vector3(0.44, 0.15, 0.08), LIGHT_W)
 		_box(glow, Vector3(sx * 0.86, 0.79, -2.10), Vector3(0.10, 0.13, 0.07), AMBER)
 		_box(glow, Vector3(sx * 0.64, 0.79, 2.115), Vector3(0.40, 0.15, 0.07), LIGHT_R)
@@ -170,10 +170,10 @@ func _build_car(body: SurfaceTool, glow: SurfaceTool) -> void:
 	_box(body, Vector3(0.0, 0.52, -2.215), Vector3(0.52, 0.13, 0.03), PLATE)
 	_box(body, Vector3(0.0, 0.52, 2.215), Vector3(0.52, 0.13, 0.03), PLATE)
 	# Зеркала, швы дверей, ручки, хром по подоконнику.
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_box(body, Vector3(sx * 0.90, 0.99, -0.60), Vector3(0.12, 0.05, 0.08), paint)
 		_box(body, Vector3(sx * 1.00, 1.01, -0.64), Vector3(0.15, 0.09, 0.07), paint)
-		for z in [-0.30, 0.92]:
+		for z: float in [-0.30, 0.92]:
 			_box(body, Vector3(sx * 0.902, 0.62, z), Vector3(0.02, 0.36, 0.016), seam)
 		_box(body, Vector3(sx * 0.905, 0.74, -0.10), Vector3(0.03, 0.045, 0.16), CHROME)
 		_box(body, Vector3(sx * 0.905, 0.74, 0.74), Vector3(0.03, 0.045, 0.16), CHROME)
@@ -190,26 +190,26 @@ func _build_van(body: SurfaceTool, glow: SurfaceTool) -> void:
 	_extrude(body, VAN_PROFILE, VAN_GLASS, true)
 	# Боковые окна: кабина и два окна будки.
 	var sill := 0.985 + 0.006
-	for sx in [-1.0, 1.0]:
-		for span in [Vector2(-2.02, -1.10), Vector2(-0.98, -0.10), Vector2(0.02, 1.40)]:
+	for sx: float in [-1.0, 1.0]:
+		for span: Vector2 in [Vector2(-2.02, -1.10), Vector2(-0.98, -0.10), Vector2(0.02, 1.40)]:
 			_quad(body, Vector3(sx * sill, 1.35, span.x), Vector3(sx * sill, 1.35, span.y),
 				Vector3(sx * sill, 1.95, span.y), Vector3(sx * sill, 1.95, span.x),
 				GLASS, Vector3(sx, 0.0, 0.0))
 	# Задние двери.
 	_box(body, Vector3(0.0, 1.30, 2.34), Vector3(0.03, 1.50, 0.02), seam)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_box(body, Vector3(sx * 0.18, 1.25, 2.36), Vector3(0.10, 0.06, 0.03), CHROME)
 	# Бамперы.
 	_box(body, Vector3(0.0, 0.45, -2.36), Vector3(2.00, 0.22, 0.18), TRIM)
 	_box(body, Vector3(0.0, 0.45, 2.36), Vector3(2.00, 0.22, 0.18), TRIM)
 	# Фары и стопы.
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_box(glow, Vector3(sx * 0.66, 0.92, -2.335), Vector3(0.42, 0.20, 0.08), LIGHT_W)
 		_box(glow, Vector3(sx * 0.72, 1.02, 2.35), Vector3(0.34, 0.28, 0.06), LIGHT_R)
 	# Рейлинг на крыше.
-	for z in [-0.40, 1.10]:
+	for z: float in [-0.40, 1.10]:
 		_box(body, Vector3(0.0, 2.34, z), Vector3(1.72, 0.06, 0.08), TRIM)
-	for sx in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
 		_box(body, Vector3(sx * 0.80, 2.34, 0.35), Vector3(0.07, 0.06, 1.50), TRIM)
 
 
@@ -221,12 +221,12 @@ func _extrude(st: SurfaceTool, profile: Array, glass: Array, is_van: bool) -> vo
 	var n := profile.size()
 	var cy := 0.0
 	var cz := 0.0
-	for p in profile:
+	for p: Vector2 in profile:
 		cy += p.y
 		cz += p.x
 	cy /= n
 	cz /= n
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		for i in n:
 			var a: Vector2 = profile[i]
 			var b: Vector2 = profile[(i + 1) % n]
@@ -258,7 +258,7 @@ func _extrude(st: SurfaceTool, profile: Array, glass: Array, is_van: bool) -> vo
 		# Стекло чуть уже кузова, поэтому по бокам — узкие стойки,
 		# иначе между стеклом и бортом видна щель внутрь салона.
 		if glazed:
-			for side in [-1.0, 1.0]:
+			for side: float in [-1.0, 1.0]:
 				_quad(st, Vector3(side * ga, a.y, a.x), Vector3(side * gb, b.y, b.x),
 					Vector3(side * wb, b.y, b.x), Vector3(side * wa, a.y, a.x), paint, hint)
 
@@ -279,9 +279,9 @@ func _half_width(y: float, is_van: bool) -> float:
 func _box(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
 	var h := size * 0.5
 	var v: Array[Vector3] = []
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
 				v.append(center + Vector3(sx * h.x, sy * h.y, sz * h.z))
 	# Индексы: (sx>0)*4 + (sy>0)*2 + (sz>0).
 	_quad(st, v[0], v[1], v[3], v[2], col, Vector3.LEFT)

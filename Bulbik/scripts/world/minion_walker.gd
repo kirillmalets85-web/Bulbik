@@ -102,7 +102,7 @@ func _add_shadow() -> void:
 static func _skin() -> StandardMaterial3D:
 	if skin_material == null:
 		skin_material = StandardMaterial3D.new()
-		skin_material.albedo_texture = load(SKIN)
+		skin_material.albedo_texture = load(SKIN) as Texture2D
 		skin_material.roughness = 0.88
 		skin_material.metallic = 0.0
 	return skin_material
