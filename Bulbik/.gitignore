@@ -14,3 +14,6 @@ export_credentials.cfg
 .mono/
 data_*/
 mono_crash.*.json
+
+# Local fallback when the user profile drive is full
+bulbik_progress.cfg*
