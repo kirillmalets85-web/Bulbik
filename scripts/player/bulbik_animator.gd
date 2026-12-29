@@ -102,7 +102,8 @@ func _process(delta: float) -> void:
 
 func _apply_visual_transform() -> void:
 	var c := _current
-	rotation = Vector3(-deg_to_rad(c.tilt_fwd), 0.0, deg_to_rad(c.tilt_roll))
+	# fall_down поворачивает всего Бульбика вокруг ступней — он падает на спину.
+	rotation = Vector3(-deg_to_rad(c.tilt_fwd) + deg_to_rad(c.fall_down) * 82.0, 0.0, deg_to_rad(c.tilt_roll))
 	var sq := clampf(c.squash, 0.5, 1.6)
 	var lateral := 1.0 / sqrt(sq)
 	scale = Vector3(lateral, sq, lateral)

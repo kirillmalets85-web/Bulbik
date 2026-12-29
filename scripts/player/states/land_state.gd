@@ -35,16 +35,7 @@ func physics_update(delta: float) -> void:
 
 	if _timer > 0.0:
 		return
-	if _try_ground_jump():
-		return
-	if p.input_state.throw_pressed and p.held_bottle != null:
-		machine.transition_to(BulbikPlayer.STATE_THROW)
-		return
-	if p.input_state.catch_pressed and p.find_catch_target() != null:
-		machine.transition_to(BulbikPlayer.STATE_CATCH)
-		return
-	if not p.is_on_floor():
-		machine.transition_to(BulbikPlayer.STATE_FALL)
+	if _check_ground_actions():
 		return
 	_return_to_locomotion()
 

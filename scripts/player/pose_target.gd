@@ -42,6 +42,8 @@ var bob_freq := 0.0
 
 ## Сжатие/растяжение по вертикали (1.0 — обычное состояние).
 var squash := 1.0
+## 0 — стоит, 1 — лежит на спине (падение от бутылки).
+var fall_down := 0.0
 
 ## Наклон всего визуала: вперёд и вбок (градусы).
 var tilt_fwd := 0.0
@@ -74,6 +76,7 @@ const DEFAULTS: Dictionary = {
 	&"bob_amp": 0.0,
 	&"bob_freq": 0.0,
 	&"squash": 1.0,
+	&"fall_down": 0.0,
 	&"tilt_fwd": 0.0,
 	&"tilt_roll": 0.0,
 	&"hips_height": 0.0,

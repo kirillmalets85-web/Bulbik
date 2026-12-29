@@ -33,12 +33,20 @@ func physics_update(delta: float) -> void:
 
 	if not _caught:
 		if _timer >= MISS_END:
-			_return_to_locomotion()
+			_finish()
 			return
 	elif _timer >= DURATION:
-		_return_to_locomotion()
+		_finish()
 		return
 	_update_pose(_timer)
+
+
+## После ловли остаёмся в прицеле, если прицеливание удерживается.
+func _finish() -> void:
+	if player.input_state.aim_held and player.is_on_floor():
+		machine.transition_to(BulbikPlayer.STATE_AIM)
+	else:
+		_return_to_locomotion()
 
 
 func _update_pose(t: float) -> void:

@@ -23,11 +23,13 @@ func physics_update(delta: float) -> void:
 	var p := player
 	p.apply_gravity(delta)
 	p.decelerate_horizontal(p.deceleration * 0.6, delta)
+	# Бульбик разворачивается туда, куда смотрит камера: бутылка летит в перекрестие.
+	p.face_aim_direction(delta, 2.2)
 	p.move_and_slide()
 
 	# Если бутылку забрали/сбросили — бросок отменяется.
 	if not _released and p.held_bottle == null:
-		_return_to_locomotion()
+		_finish()
 		return
 
 	_timer += delta
@@ -36,9 +38,17 @@ func physics_update(delta: float) -> void:
 		p.throw_held_bottle()
 
 	if _timer >= DURATION:
-		_return_to_locomotion()
+		_finish()
 		return
 	_update_pose(_timer)
+
+
+## После броска остаёмся в прицеле, если прицеливание ещё удерживается.
+func _finish() -> void:
+	if player.input_state.aim_held and player.is_on_floor():
+		machine.transition_to(BulbikPlayer.STATE_AIM)
+	else:
+		_return_to_locomotion()
 
 
 func _update_pose(t: float) -> void:

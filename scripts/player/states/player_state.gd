@@ -36,11 +36,17 @@ func _check_ground_actions() -> bool:
 	var p := player
 	if _try_ground_jump():
 		return true
+	if p.input_state.kick_pressed:
+		machine.transition_to(BulbikPlayer.STATE_KICK)
+		return true
 	if p.input_state.throw_pressed and p.held_bottle != null:
 		machine.transition_to(BulbikPlayer.STATE_THROW)
 		return true
 	if p.input_state.catch_pressed and p.find_catch_target() != null:
 		machine.transition_to(BulbikPlayer.STATE_CATCH)
+		return true
+	if p.input_state.aim_held:
+		machine.transition_to(BulbikPlayer.STATE_AIM)
 		return true
 	if not p.is_on_floor():
 		machine.transition_to(BulbikPlayer.STATE_FALL)
