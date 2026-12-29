@@ -2,6 +2,10 @@ class_name BulbikScarf
 extends Node3D
 ## Жёлтый шарф Бульбика: воротник-кольцо, узел и два конца с бахромой.
 ##
+## Два конца висят спереди (их видно в меню, где герой стоит лицом к камере),
+## а третий конец-накидка свисает по спине — её видно в игре, где камера
+## смотрит Бульбику в спину.
+##
 ## Меш строится сразу в пространстве модели героя: +X — перёд, +Y — вверх,
 ## +Z — вправо (так же, как кости Mixamo в этой модели). Поэтому шарф не нужно
 ## масштабировать — его достаточно прикрепить к кости груди, а
@@ -13,8 +17,10 @@ extends Node3D
 
 ## Центр воротника в пространстве модели (чуть ниже шеи).
 const CENTER := Vector3(0.0254, 0.525, -0.002)
-## Точка узла — вокруг неё качаются концы.
+## Точка узла на груди — вокруг неё качаются передние концы.
 const PIVOT := Vector3(0.2754, 0.503, -0.002)
+## Точка под воротником на спине — вокруг неё качается накидка.
+const PIVOT_BACK := Vector3(-0.2246, 0.535, -0.002)
 
 const YELLOW := Color(0.98, 0.80, 0.13)
 const DARK := Color(0.86, 0.63, 0.07)
@@ -34,10 +40,19 @@ const SPINE_B := [
 ]
 const WIDTHS_B := [0.112, 0.112, 0.109, 0.106, 0.102, 0.096]
 const XS_B := [0.0, 0.008, 0.014, 0.020, 0.026, 0.030]
+## Накидка на спине — шире и свисает от воротника вниз.
+const SPINE_C := [
+	Vector2(0.248, 0.015), Vector2(0.262, -0.035), Vector2(0.278, -0.080),
+	Vector2(0.292, -0.125), Vector2(0.300, -0.170), Vector2(0.298, -0.215),
+	Vector2(0.288, -0.255),
+]
+const WIDTHS_C := [0.130, 0.132, 0.130, 0.126, 0.120, 0.112, 0.104]
+const XS_C := [0.0, -0.014, -0.026, -0.034, -0.040, -0.042, -0.040]
 
 static var cloth: StandardMaterial3D
 
 var _tails: Node3D
+var _drape: Node3D
 var _time := 0.0
 
 
@@ -57,22 +72,31 @@ func build() -> void:
 	collar_node.mesh = collar.commit()
 	collar_node.material_override = _cloth()
 	add_child(collar_node)
-	var tails := SurfaceTool.new()
-	tails.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_tail(tails, -0.086, SPINE_A, WIDTHS_A, XS_A, 0.30)
-	_tail(tails, 0.078, SPINE_B, WIDTHS_B, XS_B, -0.26)
-	var tails_node := MeshInstance3D.new()
-	tails_node.name = "Tails"
-	tails_node.mesh = tails.commit()
-	tails_node.material_override = _cloth()
-	# Концы построены относительно PIVOT, поэтому узел поворота ставим в PIVOT,
-	# а меш внутри смещаем обратно — тогда качание идёт вокруг узла.
-	tails_node.position = -PIVOT
-	_tails = Node3D.new()
-	_tails.name = "Sway"
-	_tails.position = PIVOT
-	add_child(_tails)
-	_tails.add_child(tails_node)
+	_tails = _swing("Tails", PIVOT, [
+		[-0.086, SPINE_A, WIDTHS_A, XS_A, 0.30],
+		[0.078, SPINE_B, WIDTHS_B, XS_B, -0.26],
+	])
+	_drape = _swing("Drape", PIVOT_BACK, [[0.0, SPINE_C, WIDTHS_C, XS_C, -0.18]])
+
+
+## Свободно висящая часть шарфа: меш строится относительно точки вращения,
+## узел ставится в неё же, а меш внутри сдвигается обратно — качание идёт
+## вокруг узла, как у настоящей ткани.
+func _swing(node_name: String, pivot: Vector3, ribbons: Array) -> Node3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in ribbons:
+		_tail(st, r[0], r[1], r[2], r[3], r[4], pivot)
+	var mesh_node := MeshInstance3D.new()
+	mesh_node.name = node_name
+	mesh_node.mesh = st.commit()
+	mesh_node.material_override = _cloth()
+	var swing := Node3D.new()
+	swing.name = node_name + "Sway"
+	swing.position = pivot
+	add_child(swing)
+	swing.add_child(mesh_node)
+	return swing
 
 
 ## Лёгкое покачивание концов. Скорость дыхания, а не бега: шарф не должен
@@ -86,6 +110,12 @@ func _process(delta: float) -> void:
 		0.0,
 		sin(_time * 1.7 + 0.7) * 0.075
 	)
+	if _drape != null:
+		_drape.rotation = Vector3(
+			sin(_time * 2.0 + 1.3) * 0.05,
+			0.0,
+			sin(_time * 1.6 + 2.1) * 0.045
+		)
 
 
 # --- Детали шарфа -----------------------------------------------------------
@@ -152,7 +182,7 @@ func _sphere(center: Vector3, radius: float, p: float, a: float) -> Vector3:
 
 
 ## Конец шарфа: лента из сечений по спинному контуру плюс бахрома.
-func _tail(st: SurfaceTool, side_x: float, spine: Array, widths: Array, xs: Array, twist: float) -> void:
+func _tail(st: SurfaceTool, side_x: float, spine: Array, widths: Array, xs: Array, twist: float, origin: Vector3) -> void:
 	var points: Array[Vector3] = []
 	for i in spine.size():
 		var p: Vector2 = spine[i]
@@ -186,10 +216,14 @@ func _tail(st: SurfaceTool, side_x: float, spine: Array, widths: Array, xs: Arra
 		var n0: Vector3 = rings[i][1]
 		var a0: Vector3 = rings[i][2]
 		var col := YELLOW if i / 2 % 2 == 0 else DARK
-		_quad(st, _pt(r0[0]), _pt(r1[0]), _pt(r1[1]), _pt(r0[1]), col, _dir(n0))
-		_quad(st, _pt(r0[3]), _pt(r0[2]), _pt(r1[2]), _pt(r1[3]), col, _dir(-n0))
-		_quad(st, _pt(r0[0]), _pt(r0[3]), _pt(r1[3]), _pt(r1[0]), col, _dir(a0))
-		_quad(st, _pt(r0[1]), _pt(r1[1]), _pt(r1[2]), _pt(r0[2]), col, _dir(-a0))
+		_quad(st, _rel(r0[0], origin), _rel(r1[0], origin), _rel(r1[1], origin),
+			_rel(r0[1], origin), col, _dir(n0))
+		_quad(st, _rel(r0[3], origin), _rel(r0[2], origin), _rel(r1[2], origin),
+			_rel(r1[3], origin), col, _dir(-n0))
+		_quad(st, _rel(r0[0], origin), _rel(r0[3], origin), _rel(r1[3], origin),
+			_rel(r1[0], origin), col, _dir(a0))
+		_quad(st, _rel(r0[1], origin), _rel(r1[1], origin), _rel(r1[2], origin),
+			_rel(r0[2], origin), col, _dir(-a0))
 	# Бахрома: пять коротких полосок на конце.
 	var base: Vector3 = points[points.size() - 1]
 	var wid: float = widths[widths.size() - 1]
@@ -202,8 +236,9 @@ func _tail(st: SurfaceTool, side_x: float, spine: Array, widths: Array, xs: Arra
 		var z0 := base.z - 0.004
 		var y0 := base.y
 		var y1 := base.y - length
-		_quad(st, _pt(Vector3(x0, y0, z0)), _pt(Vector3(x1, y0, z0)),
-			_pt(Vector3(x1, y1, z0 - 0.012)), _pt(Vector3(x0, y1, z0 - 0.012)),
+		_quad(st, _rel(Vector3(x0, y0, z0), origin), _rel(Vector3(x1, y0, z0), origin),
+			_rel(Vector3(x1, y1, z0 - 0.012), origin),
+			_rel(Vector3(x0, y1, z0 - 0.012), origin),
 			DARK, _dir(Vector3(0.0, 0.0, 1.0)))
 
 
@@ -220,9 +255,9 @@ func _dir(d: Vector3) -> Vector3:
 	return Vector3(-d.z, d.y, d.x)
 
 
-## Точка для концов: модельные координаты минус точка узла.
-func _pt(p: Vector3) -> Vector3:
-	return _model(p) - PIVOT
+## Точка для концов: модельные координаты минус точка вращения.
+func _rel(p: Vector3, origin: Vector3) -> Vector3:
+	return _model(p) - origin
 
 
 # --- Треугольники -----------------------------------------------------------
