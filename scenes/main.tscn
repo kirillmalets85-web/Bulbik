@@ -8,7 +8,7 @@
 [ext_resource type="Shader" path="res://shaders/sky_gradient.gdshader" id="8_tipki"]
 [ext_resource type="PackedScene" path="res://scenes/minion/minion.tscn" id="9_choun"]
 [ext_resource type="Script" path="res://scripts/minion/minion.gd" id="10_ya4ey"]
-[ext_resource type="Script" path="res://scripts/world/rink.gd" id="11_rink"]
+[ext_resource type="Script" path="res://scripts/world/city_street.gd" id="11_rink"]
 [ext_resource type="Script" path="res://scripts/props/bottle_field.gd" id="13_field"]
 
 [sub_resource type="Environment" id="Environment_day"]
@@ -42,7 +42,7 @@ light_energy = 1.1
 shadow_enabled = true
 directional_shadow_max_distance = 45.0
 
-[node name="Rink" type="Node3D" parent="."]
+[node name="City" type="Node3D" parent="."]
 script = ExtResource("11_rink")
 
 [node name="BottleField" type="Node3D" parent="."]
@@ -52,7 +52,7 @@ bottle_count = 50
 respawn_delay = 8.0
 
 [node name="Player" type="CharacterBody3D" parent="." instance=ExtResource("4_choun")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 30)
 floor_max_angle = 0.9075712
 floor_snap_length = 0.3
 script = ExtResource("5_ya4ey")
@@ -77,28 +77,28 @@ mesh = SubResource("SphereMesh_sky")
 [node name="Minions" type="Node3D" parent="."]
 
 [node name="Minion1" type="CharacterBody3D" parent="Minions" instance=ExtResource("9_choun")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.05, -13.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0.05, 10)
 collision_layer = 2
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3
 script = ExtResource("10_ya4ey")
 
 [node name="Minion2" type="CharacterBody3D" parent="Minions" instance=ExtResource("9_choun")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.05, -13.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0.05, 2)
 collision_layer = 2
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3
 script = ExtResource("10_ya4ey")
 
 [node name="Minion3" type="CharacterBody3D" parent="Minions" instance=ExtResource("9_choun")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.05, -13.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 0.05, -8)
 collision_layer = 2
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3
 script = ExtResource("10_ya4ey")
 
 [node name="Minion4" type="CharacterBody3D" parent="Minions" instance=ExtResource("9_choun")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0.05, -13.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 0.05, -18)
 collision_layer = 2
 floor_max_angle = 0.87266463
 floor_snap_length = 0.3

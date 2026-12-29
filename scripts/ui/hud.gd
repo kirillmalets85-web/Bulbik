@@ -1,16 +1,16 @@
 extends CanvasLayer
-## Интерфейс: подсказки по управлению, состояние Бульбика, счёт голов и сейвов,
-## прицел. На устройствах с сенсорным экраном добавляет экранные кнопки
-## и джойстик (TouchControls).
+## Интерфейс: подсказки по управлению, состояние Бульбика, расстояние до
+## магазина и время забега, счёт мин?онов и прицел. На устройствах с сенсорным
+## экраном добавляет экранные кнопки и джойстик (TouchControls).
 
-const CONTROLS_DESKTOP := "WASD — бег   •   мышь — камера   •   Shift — ускорение\nSpace — прыжок (в воздухе ещё раз — двойной)\nПКМ — прицел   •   ЛКМ / E — бросок бутылки   •   F — удар ногой\nQ — поймать / подобрать   •   R — на старт   •   Esc — курсор\nМинионы — вратари: бегают в воротах, прыгают и ловят твои бутылки\nЗабей больше голов! Бутылок на поле 50: подбирай (Q) и бросай"
-const CONTROLS_TOUCH := "Джойстик слева — бег • свайп справа — камера\nКнопки: Прыжок, Бросок, Удар, Поймать, Прицел, Бег, Сброс\nМинионы — вратари: бегают в воротах, прыгают и ловят твои бутылки\nЗабей больше голов! Бутылок на поле 50: подбирай и бросай"
+const CONTROLS_DESKTOP := "WASD — бег   •   мышь — камера   •   Shift — ускорение\nSpace — прыжок (в воздухе ещё раз — двойной)\nПКМ — прицел   •   ЛКМ / E — бросок бутылки   •   F — удар ногой\nQ — поймать / подобрать   •   R — заново   •   Esc — курсор\nЦель — добежать до магазина «Сдача стеклотары» в конце улицы!\nМиньоны сбивают с ног, ловят и кидают бутылки. Сбивай их ударом и бутылкой"
+const CONTROLS_TOUCH := "Джойстик слева — бег • свайп справа — камера\nКнопки: Прыжок, Бросок, Удар, Поймать, Прицел, Бег, Сброс\nЦель — добежать до магазина «Сдача стеклотары» в конце улицы!\nМиньоны сбивают с ног, ловят и кидают бутылки. Сбивай их ударом и бутылкой"
 
 ## Принудительно включить сенсорное управление (для проверки на ПК).
 @export var force_touch_controls := false
 
 var _player: BulbikPlayer
-var _goal: FootballGoal
+var _shop: RecycleShop
 var _state_label: Label
 var _score_label: Label
 var _bottle_label: Label
@@ -19,12 +19,13 @@ var _controls_label: Label
 var _hint_label: Label
 var _crosshair: Crosshair
 var _touch: TouchControls
-var _goal_flash := 0.0
+var _elapsed := 0.0
+var _finish_time := 0.0
 
 
 func _ready() -> void:
 	_player = get_tree().get_first_node_in_group("player") as BulbikPlayer
-	_goal = get_tree().get_first_node_in_group("football_goal") as FootballGoal
+	_shop = get_tree().get_first_node_in_group("recycle_shop") as RecycleShop
 
 	var panel := PanelContainer.new()
 	panel.position = Vector2(16.0, 16.0)
@@ -45,7 +46,7 @@ func _ready() -> void:
 	panel.add_child(box)
 
 	var title := Label.new()
-	title.text = "Бульбик на футболе"
+	title.text = "Бульбик бежит в магазин"
 	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)
 
@@ -96,8 +97,9 @@ func _ready() -> void:
 
 	if _player != null and _player.state_machine != null:
 		_player.state_machine.state_changed.connect(_on_state_changed)
-	if _goal != null:
-		_goal.goal_scored.connect(_on_goal_scored)
+	if _shop != null:
+		_shop.bulbik_arrived.connect(_on_bulbik_arrived)
+		_shop.run_reset.connect(_on_run_reset)
 
 
 ## Включить экранные кнопки и джойстик (телефон или принудительно).
@@ -115,8 +117,13 @@ func _on_state_changed(_previous: StringName, current: StringName) -> void:
 		_state_label.text = "Состояние: %s" % String(current)
 
 
-func _on_goal_scored(_goals: int) -> void:
-	_goal_flash = 1.6
+func _on_bulbik_arrived() -> void:
+	_finish_time = _elapsed
+
+
+func _on_run_reset() -> void:
+	_elapsed = 0.0
+	_finish_time = 0.0
 
 
 func _process(delta: float) -> void:
@@ -132,18 +139,31 @@ func _process(delta: float) -> void:
 		_bottle_label.text = "В руках: пусто"
 		_bottle_label.add_theme_color_override("font_color", Color(0.8, 0.84, 0.88))
 
-	var saves := 0
+	var throws := 0
 	for node in get_tree().get_nodes_in_group("minions"):
 		var minion := node as Minion
 		if minion != null:
-			saves += minion.keeper_saves
-	_minion_label.text = "Сейвы вратарей: %d" % saves
-	if _score_label != null:
-		_score_label.text = "Голы: %d" % (_goal.goal_count if _goal != null else 0)
+			throws += minion.throws_count
+	_minion_label.text = "Миньоны: сбили %d • поймали %d • бросили бутылок %d" % [_player.knocked_count, _player.capture_count, throws]
 
-	_goal_flash = maxf(_goal_flash - delta, 0.0)
-	if _goal_flash > 0.0:
-		_hint_label.text = "ГОЛ!"
+	var arrived := _shop != null and _shop.arrived
+	if arrived:
+		_score_label.text = "Ты у магазина! Время: %.1f с" % _finish_time
+	else:
+		_elapsed += delta
+		_finish_time = _elapsed
+		var dist := 0.0
+		if _shop != null:
+			var target := _shop.arrival_point()
+			dist = Vector2(target.x - _player.global_position.x, target.y - _player.global_position.z).length()
+		_score_label.text = "До магазина: %d м   •   Время: %.1f с" % [int(round(dist)), _elapsed]
+
+	if arrived:
+		_hint_label.text = "УРА! Ты добежал до «Сдачи стеклотары»! R — заново"
+	elif _player.is_captured():
+		_hint_label.text = "Тебя поймали! Вырывайся!"
+	elif _player.is_down():
+		_hint_label.text = "Ты сбит! Вставай!"
 	elif _player.held_bottle == null and _player.can_catch_flying():
 		_hint_label.text = "Q — поймать бутылку!"
 	else:

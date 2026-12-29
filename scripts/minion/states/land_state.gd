@@ -27,12 +27,7 @@ func physics_update(delta: float) -> void:
 
 	if _timer > 0.0:
 		return
-	if m.is_goalkeeper:
-		machine.transition_to(Minion.STATE_KEEPER)
-	elif m.wants_to_flee():
-		machine.transition_to(Minion.STATE_FLEE)
-	else:
-		machine.transition_to(Minion.STATE_IDLE)
+	_return_to_locomotion()
 
 
 func _apply_pose(t: float) -> void:

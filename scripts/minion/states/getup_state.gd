@@ -1,6 +1,6 @@
 extends MinionState
-## Подъём после падения: миньон встаёт со спины, приседает и снова убегает
-## (или успокаивается, если Бульбик далеко).
+## Подъём после падения: миньон встаёт со спины, приседает и снова
+## бросается в погоню (или ждёт, если Бульбик далеко или уже в магазине).
 
 const DURATION := 0.5
 
@@ -29,9 +29,4 @@ func physics_update(delta: float) -> void:
 	_pose.tilt_fwd = lerpf(-8.0, 0.0, up)
 
 	if _timer >= DURATION:
-		if m.is_goalkeeper:
-			machine.transition_to(Minion.STATE_KEEPER)
-		elif m.wants_to_flee():
-			machine.transition_to(Minion.STATE_FLEE)
-		else:
-			machine.transition_to(Minion.STATE_IDLE)
+		_return_to_locomotion()

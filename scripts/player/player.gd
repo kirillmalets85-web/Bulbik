@@ -19,6 +19,7 @@ const STATE_CATCH := &"Catch"
 const STATE_AIM := &"Aim"
 const STATE_KICK := &"Kick"
 const STATE_KNOCKED := &"Knocked"
+const STATE_CAPTURED := &"Captured"
 
 const IdleState := preload("res://scripts/player/states/idle_state.gd")
 const RunState := preload("res://scripts/player/states/run_state.gd")
@@ -30,6 +31,7 @@ const CatchState := preload("res://scripts/player/states/catch_state.gd")
 const AimState := preload("res://scripts/player/states/aim_state.gd")
 const KickState := preload("res://scripts/player/states/kick_state.gd")
 const KnockedState := preload("res://scripts/player/states/knocked_state.gd")
+const CapturedState := preload("res://scripts/player/states/captured_state.gd")
 
 const LAYER_WORLD := 1
 const LAYER_MINION := 2
@@ -74,8 +76,12 @@ const LAYER_MINION := 2
 @export var aim_assist_range := 26.0
 
 @export_group("Падение")
-## Сколько секунд Бульбик лежит после попадания бутылки, прежде чем встать.
-@export var knocked_time := 1.8
+## Сколько секунд Бульбик лежит, если его сбили с ног, прежде чем встать.
+@export var knocked_time := 1.5
+
+@export_group("Поимка")
+## Сколько секунд миньон держит пойманного Бульбика, прежде чем отпустить.
+@export var capture_time := 1.3
 
 @export_group("Удар ногой")
 ## Дальность удара от центра Бульбика (м).
@@ -108,6 +114,13 @@ var aim_valid := false
 var aim_on_minion := false
 ## Импульс, с которым Бульбика сбили (используется состоянием Knocked).
 var knock_velocity := Vector3.ZERO
+## Бульбик добежал до магазина «Сдача стеклотары»: финиш засчитан.
+var reached_shop := false
+## Сколько раз Бульбика сбили с ног и поймали (для счёта на экране).
+var knocked_count := 0
+var capture_count := 0
+## Миньон, который сейчас держит Бульбика (null, если не пойман).
+var captured_by_minion: Minion = null
 
 var _camera_rig: CameraRig = null
 
@@ -136,6 +149,7 @@ func _setup_states() -> void:
 		STATE_AIM: AimState.new(),
 		STATE_KICK: KickState.new(),
 		STATE_KNOCKED: KnockedState.new(),
+		STATE_CAPTURED: CapturedState.new(),
 	})
 	state_machine.start(STATE_IDLE)
 
@@ -185,23 +199,63 @@ func get_camera_rig() -> CameraRig:
 
 ## Попадание бутылки: Бульбик роняет то, что держал, отлетает и падает.
 func hit_by_bottle(bottle_velocity: Vector3, speed: float) -> void:
-	if is_down():
+	if is_down() or is_captured() or reached_shop:
 		return
-	if held_bottle != null:
-		held_bottle.place_in_world(get_parent(), carry_anchor.global_position)
-		held_bottle = null
 	var dir := Vector3(bottle_velocity.x, 0.0, bottle_velocity.z)
 	if dir.length_squared() < 0.0001:
 		dir = -get_facing_direction()
 	dir = dir.normalized()
 	var push := clampf(speed * 0.45, 2.2, 5.5)
-	knock_velocity = dir * push + Vector3.UP * 2.6
-	velocity = knock_velocity
+	knock_down(dir * push + Vector3.UP * 2.6)
+
+
+## Сбить Бульбика с ног (бутылка или рывок миньона): он роняет бутылку,
+## отлетает и лежит knocked_time секунд. На финише Бульбика не сбить.
+func knock_down(impulse: Vector3) -> void:
+	if is_down() or is_captured() or reached_shop:
+		return
+	if held_bottle != null:
+		held_bottle.place_in_world(get_parent(), carry_anchor.global_position)
+		held_bottle = null
+	knocked_count += 1
+	knock_velocity = impulse
+	velocity = impulse
 	state_machine.transition_to(STATE_KNOCKED)
+
+
+## Миньон поймал Бульбика: он вырывается capture_time секунд и не может бежать.
+func capture_by(minion: Minion) -> bool:
+	if minion == null or is_captured() or reached_shop:
+		return false
+	if held_bottle != null:
+		held_bottle.place_in_world(get_parent(), carry_anchor.global_position)
+		held_bottle = null
+	velocity.x = 0.0
+	velocity.z = 0.0
+	captured_by_minion = minion
+	capture_count += 1
+	state_machine.transition_to(STATE_CAPTURED)
+	return true
+
+
+## Отпустить Бульбика (миньон отпустил или его сбили).
+func release_capture() -> void:
+	captured_by_minion = null
+	if state_machine.current_name == STATE_CAPTURED:
+		note_landing()
+		state_machine.transition_to(STATE_IDLE)
 
 
 func is_down() -> bool:
 	return state_machine.current_name == STATE_KNOCKED
+
+
+func is_captured() -> bool:
+	return state_machine.current_name == STATE_CAPTURED
+
+
+func is_captured_by(minion: Minion) -> bool:
+	return state_machine.current_name == STATE_CAPTURED and captured_by_minion == minion
 
 
 ## Удар ногой: роняет стоящих миньонов в пределах kick_range и конуса
@@ -327,16 +381,28 @@ func note_landing() -> void:
 	coyote_timer = coyote_time
 
 
+## Новый забег: Бульбик на старте, миньоны на своих местах, финиш открыт.
 func reset_to_spawn() -> void:
 	if held_bottle != null:
 		held_bottle.place_in_world(get_parent(), carry_anchor.global_position)
 		held_bottle = null
+	captured_by_minion = null
+	reached_shop = false
+	knocked_count = 0
+	capture_count = 0
 	velocity = Vector3.ZERO
 	global_position = spawn_point
 	visual.rotation.y = 0.0
 	jump_buffer_timer = 0.0
 	coyote_timer = 0.0
 	jumps_used = 0
+	for node in get_tree().get_nodes_in_group("minions"):
+		var m := node as Minion
+		if m != null:
+			m.reset_to_home()
+	var shop := get_tree().get_first_node_in_group("recycle_shop") as RecycleShop
+	if shop != null:
+		shop.reset()
 	var cam := get_camera_rig()
 	if cam != null:
 		cam.reset_view()
@@ -517,7 +583,7 @@ func can_catch_flying() -> bool:
 func _try_auto_pickup() -> void:
 	if held_bottle != null:
 		return
-	if state_machine.current_name == STATE_CATCH or state_machine.current_name == STATE_THROW or is_down():
+	if state_machine.current_name == STATE_CATCH or state_machine.current_name == STATE_THROW or is_down() or is_captured():
 		return
 	var center := global_position + Vector3.UP * 0.45
 	for node in get_tree().get_nodes_in_group("bottles"):

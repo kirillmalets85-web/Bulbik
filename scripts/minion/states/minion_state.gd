@@ -19,9 +19,9 @@ func pose() -> MinionPose:
 	return _pose
 
 
-## Переход в погоню/побег или в покой в зависимости от близости Бульбика.
+## Вернуться к охоте, если Бульбик ещё не в магазине и близко, иначе — в покой.
 func _return_to_locomotion() -> void:
-	if minion.wants_to_flee():
-		machine.transition_to(Minion.STATE_FLEE)
+	if minion.can_hunt() and minion.is_player_near(minion.alert_radius):
+		machine.transition_to(Minion.STATE_HUNT)
 	else:
 		machine.transition_to(Minion.STATE_IDLE)

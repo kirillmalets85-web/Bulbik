@@ -2,8 +2,9 @@ class_name Bottle
 extends RigidBody3D
 ## Бутылка: лежит, летит, находится в руках у Бульбика или разбита.
 ## Режимы: RESTING (лежит / ждёт возвращения), FLYING (летит после броска), CARRIED (в руках).
-## Летящая бутылка при ударе о твёрдый предмет (земля, ящик, рампа) или о миньона
+## Летящая бутылка при ударе о твёрдый предмет (земля, дом, магазин) или о миньона
 ## разбивается: в точке удара появляются осколки (BottleShards), а сама бутылка скрывается.
+## Миньона или Бульбика бутылка сбивает с ног.
 ## Если respawn_at_home — через respawn_delay бутылка возвращается на стартовое место,
 ## иначе (бутылки из «фонтана») сразу удаляется.
 
@@ -22,8 +23,6 @@ const LAYER_MINION := 2
 const LAYER_BOTTLE := 4
 ## Минимальная скорость бутылки, при которой удар разбивает её (и роняет миньона).
 const BREAK_SPEED := 2.0
-## Через сколько секунд пойманная вратарём бутылка вернётся на своё место.
-const CATCH_RETURN_TIME := 2.5
 const FLY_HIT_SPEED := BREAK_SPEED
 ## Слои, с которыми сталкивается бутылка: мир и миньоны.
 const FLY_MASK := LAYER_WORLD | LAYER_MINION
@@ -61,11 +60,8 @@ func _on_body_entered(body: Node) -> void:
 	if speed < BREAK_SPEED:
 		return
 	if body is Minion:
-		var minion := body as Minion
-		# Вратарь ловит бутылку, а не падает от неё.
-		if minion.catch_bottle(self):
-			return
-		minion.hit_by_bottle(_hit_velocity, speed)
+		# Бутылка сбивает миньона с ног.
+		(body as Minion).hit_by_bottle(_hit_velocity, speed)
 		_request_shatter()
 	elif body is BulbikPlayer:
 		# Бутылка миньона попала в Бульбика — он падает.
@@ -155,23 +151,6 @@ func _complete_shatter() -> void:
 	var world := get_parent()
 	if world != null:
 		BottleShards.spawn(world, global_position, _hit_velocity)
-	_set_shooter(null)
-	_freeze_at_rest()
-	collision_layer = 0
-	collision_mask = 0
-	visible = false
-	if not respawn_at_home:
-		queue_free()
-
-
-## Вратарь поймал бутылку: она исчезает и скоро вернётся на своё место.
-func catch_in_hands() -> void:
-	if mode != Mode.FLYING:
-		return
-	mode = Mode.RESTING
-	_flight_timer = 0.0
-	_shatter_pending = false
-	_rest_timer = maxf(respawn_delay - CATCH_RETURN_TIME, 0.0)
 	_set_shooter(null)
 	_freeze_at_rest()
 	collision_layer = 0
