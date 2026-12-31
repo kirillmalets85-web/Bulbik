@@ -4,15 +4,16 @@ const P=preload("res://scripts/world/props.gd")
 const Bar=preload("res://scripts/bar.gd")
 const Hill=preload("res://scripts/hill.gd")
 const Boss=preload("res://scripts/last_orders.gd")
+const Durak=preload("res://scripts/durak.gd")
 const Lake=preload("res://scripts/world/lake.gd")
-const ROUTES=[1,2,3,4,5,7,6]
-const TIMES=["","07:00","09:00","12:00","14:00","17:00","00:00","19:00","БУЛЬБАР"]
-const NAMES=["","Стеклянная походка","Моржи поневоле","Стеклопакет","Открыто с ноги","Обратная тара","Гроб на форсаже","Тазовый спорт","У ДНА"]
-const JOKES=["","На зелёный! Нажми E, чтобы икотой раскидать толпу.","Три переправы. На тонком льду тормози пробелом.","Три партии окон. Мишень стоит дороже.","Зажми для разгона. Отпусти и рули в дверь.","Целься на полсекунды вперёд. Золотые вдвойне!","Обстреляй Тамаду картошкой. Берегись венков!","Сбей 30 миньонов. Трамплины разгоняют таз!"]
-const ENDING=["","Пешком быстрее. И права целы.","Рыба видела всё. Рыба молчит.","Теперь это пункт приёма стеклобоя.","Постучал. Открыли вместе с коробкой.","Ни капли мимо кассы. Почти.","Похороны отменяются. Банкет оплачен!","Таз прошёл техосмотр. Горка не прошла."]
-const GOALS=["","Подбери 12 крышек","Подбери 12 крышек","Не больше 3 промахов","Уложись в 5 разбегов","Не больше 2 промахов","Победи без урона","Сбей 45 миньонов"]
-const END=[0,56,60,23,25,20,0,540,0]
-const LIMIT=[0,145,156,100,80,90,80,75,0]
+const ROUTES=[1,2,3,4,5,7,6,9]
+const TIMES=["","07:00","09:00","12:00","14:00","17:00","00:00","19:00","БУЛЬБАР","21:00"]
+const NAMES=["","Стеклянная походка","Моржи поневоле","Стеклопакет","Открыто с ноги","Обратная тара","Гроб на форсаже","Тазовый спорт","У ДНА","Дурак с миньоном"]
+const JOKES=["","На зелёный! Нажми E, чтобы икотой раскидать толпу.","Три переправы. На тонком льду тормози пробелом.","Три партии окон. Мишень стоит дороже.","Зажми для разгона. Отпусти и рули в дверь.","Целься на полсекунды вперёд. Золотые вдвойне!","Обстреляй Тамаду картошкой. Берегись венков!","Сбей 30 миньонов. Трамплины разгоняют таз!","За стойкой не до карт.","Побей карту миньона или возьми. Кто первый выйдет — тот и прав."]
+const ENDING=["","Пешком быстрее. И права целы.","Рыба видела всё. Рыба молчит.","Теперь это пункт приёма стеклобоя.","Постучал. Открыли вместе с коробкой.","Ни капли мимо кассы. Почти.","Похороны отменяются. Банкет оплачен!","Таз прошёл техосмотр. Горка не прошла.","Смена закрыта.","Миньон остался в дураках. Долг закрыт."]
+const GOALS=["","Подбери 12 крышек","Подбери 12 крышек","Не больше 3 промахов","Уложись в 5 разбегов","Не больше 2 промахов","Победи без урона","Сбей 45 миньонов","Выйди в плюс","Возьми не больше 2 взяток"]
+const END=[0,56,60,23,25,20,0,540,0,0]
+const LIMIT=[0,145,156,100,80,90,80,75,0,180]
 const SAVE="user://day.cfg"
 const STOPS=[15.0,36.0]
 const AUTOS=[[-3.75,6],[2.96,24],[-2.3,30],[3.82,45],[-3.98,50]]
@@ -70,6 +71,7 @@ var tokens=[]
 var parked=[]
 var lanterns=[]
 var bar
+var durak
 var hill
 var boss
 var lake
@@ -185,6 +187,7 @@ func start(level):
 		remove_child(world)
 		world.queue_free()
 	bar=null
+	durak=null
 	hill=null
 	boss=null
 	lake=null
@@ -224,19 +227,22 @@ func start(level):
 	stunned.clear()
 	dress_world()
 	var env=Environment.new()
-	var tint=Color(["ffdbab","ffddba","cdeaff","fff4d6","ffe1b4","ffba98","9294e0","ffd0ba","ffdcbb"][lv])
+	var tint=Color(["ffdbab","ffddba","cdeaff","fff4d6","ffe1b4","ffba98","9294e0","ffd0ba","ffdcbb","ffd2a6"][lv])
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=tint if lv!=8 else Color("271d41")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("b6c8fc") if lv!=8 else Color("ffc5bf")
 	env.ambient_light_energy=.42 if lv!=8 else .56
-	env.fog_enabled=lv!=8
+	if lv==9:
+		env.ambient_light_color=Color("ffd9c0")
+		env.ambient_light_energy=.72
+	env.fog_enabled=lv not in [8,9]
 	env.fog_light_color=tint
 	env.fog_density=.007 if lv else .018
 	cam.environment=env
 	$Sun.light_color=tint
-	$Sun.light_energy=.46 if lv!=6 else .42
-	flakes.visible=lv!=8
+	$Sun.light_energy=.52 if lv==9 else .46 if lv!=6 else .42
+	flakes.visible=lv not in [8,9]
 	flakes.speed_scale=1
 	pos=Vector2.ZERO
 	vel=Vector2.ZERO
@@ -284,6 +290,10 @@ func start(level):
 			bar=Bar.new()
 			world.add_child(bar)
 			bar.setup(self)
+		9:
+			durak=Durak.new()
+			world.add_child(durak)
+			durak.setup(self)
 	change("menu" if lv==0 else "bar" if lv==8 else "drink")
 	pose()
 	if lv: sound("bell" if lv in [6,8] else "glass")
@@ -310,7 +320,7 @@ func drop_combo():
 
 func finish_level(won=true):
 	if mode in ["lost","done"]: return
-	star=won and [false,caps>=12,caps>=12,misses<=3,attempts<=5,misses<=2,misses==0,count>=Hill.PERFECT][lv]
+	star=won and [false,caps>=12,caps>=12,misses<=3,attempts<=5,misses<=2,misses==0,count>=Hill.PERFECT,false,misses<=2][lv]
 	if star: saved.set_value("session_stars",str(lv),true)
 	if won:
 		saved.set_value("best_run",str(lv),minf(elapsed,saved.get_value("best_run",str(lv),99999.0)))
@@ -684,6 +694,7 @@ func action():
 		"charge":
 			charging=true
 		"boss": boss.fire()
+		"durak": durak.action()
 		"walk":
 			if lv==1: shout()
 
@@ -851,6 +862,16 @@ func tick(dt,axis):
 	if lv==8:
 		bar.update(dt,axis)
 		return
+	if lv==9 and mode not in ["drink","menu","chapters"]:
+		if mode in ["durak","success"]:
+			elapsed+=dt
+			buzz=move_toward(buzz,clampf(.08+.8*count/15.0+elapsed/LIMIT[lv]*1.55,buzz,1),dt*.12)
+			if mode=="durak" and elapsed>=LIMIT[lv]:
+				reason="timeout"
+				finish_level(false)
+				return
+		durak.update(dt,axis)
+		return
 	if mode in ["walk","football","charge","ram","rebound","catch","boss","hill"]:
 		elapsed+=dt
 		var progress=[0,(stage-1+pos.y/56)/3,(stage-1+pos.y/60)/3,count/24.0,count/5.0,count/15.0,count/18.0,pos.y/540.0][lv]
@@ -869,8 +890,9 @@ func tick(dt,axis):
 				if obj.has("house"): obj.house.hide()
 				pos.y=.1
 				actor.rotation.y=0
-				change("hill" if lv==7 else "boss" if lv==6 else "walk")
+				change("hill" if lv==7 else "boss" if lv==6 else "durak" if lv==9 else "walk")
 				if lv==6: boss.begin()
+				if lv==9: durak.begin()
 		"walk": walk(dt,axis)
 		"delivery":
 			if age>1.32:
@@ -944,7 +966,7 @@ func pose():
 	flakes.position=Vector3(0,9,z-10)
 	actor.position=Vector3(pos.x,0,z)
 	actor.visible=safe<=0 or fmod(time,.18)<.13
-	obj.bottle.visible=lv==0 or mode=="drink"
+	obj.bottle.visible=lv==0 or (mode=="drink" and lv!=9)
 	obj.bag.visible=lv>0 and lv<6 and mode!="drink" and mode!="crash" and mode!="lost" and mode!="catch"
 	obj.blob.visible=lv<6 or mode=="drink"
 	obj.blob.position=Vector3(pos.x,.019,z)
@@ -952,6 +974,8 @@ func pose():
 	var sip=0.0
 	if lv==8:
 		bar.pose(p)
+	elif lv==9:
+		durak.pose(p)
 	elif lv==0 or mode=="drink":
 		sip=smoothstep(.19,.64,age)-smoothstep(1.41,1.99,age) if lv else 0.0
 		p.arm_down_r=23+58*sip
@@ -1103,7 +1127,8 @@ func _unhandled_input(e):
 	if e is InputEventMouseMotion and mode in ["football","catch"]: point(e.position)
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if not e.pressed: return
-		if mode=="shift": bar.pick_lane(e.position)
+		if mode=="durak": durak.click(e.position)
+		elif mode=="shift": bar.pick_lane(e.position)
 		elif mode in ["football","catch"]:
 			point(e.position)
 			action()

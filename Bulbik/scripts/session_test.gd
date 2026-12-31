@@ -157,6 +157,44 @@ func boss():
 	check(g.count>=18,"boss")
 	done()
 
+func durak():
+	var cards=0
+	var attempt=0
+	for round in 12:
+		attempt+=1
+		g.start(9)
+		g.simulate(2.42)
+		if attempt==1:
+			check(g.mode=="durak","durak start")
+			check(g.durak.player_hand.size()==6 and g.durak.minion_hand.size()==6 and g.durak.deck.size()==24,"durak deal")
+		cards=g.durak.player_hand.size()+g.durak.minion_hand.size()+g.durak.deck.size()
+		check(cards==36,"durak deck")
+		if g.durak.turn=="player_attack":
+			var first=g.durak.views.get("p"+str(g.durak.player_hand[0].id))
+			check(first!=null,"durak view")
+			g.durak.click(g.cam.unproject_position(first.node.global_position))
+			check(g.durak.table.size()==1 and g.durak.player_hand.size()==5,"durak click")
+		for step in 900:
+			if g.mode!="durak": break
+			var d=g.durak
+			if d.turn=="player_attack":
+				d.play(d.lowest_index(d.player_hand))
+			elif d.turn=="player_defend":
+				var beat=d.find_beat(d.player_hand,d.table[0][0])
+				if beat>=0: d.play(beat)
+				else: d.take()
+			g.simulate(.3)
+			var total=d.player_hand.size()+d.minion_hand.size()+d.deck.size()+d.discard
+			for pair in d.table:
+				total+=1
+				if pair[1]!=null: total+=1
+			if total!=36: break
+		if g.mode=="success": g.simulate(1.6)
+		if g.mode=="done": break
+	check(g.mode=="done","durak win")
+	check(g.paid>0 and g.star==(g.misses<=2),"durak payout")
+	print("DURAK  payout ",g.paid,"  taken ",g.misses,"  seconds ",snappedf(g.elapsed,.1),"  tries ",attempt)
+
 func bar():
 	g.start(8)
 	g.change("shop")
@@ -223,6 +261,7 @@ func run(game):
 	bottles()
 	hill()
 	boss()
+	durak()
 	bar()
 	print("PASS" if not errors else "ERRORS "+str(errors))
 	g.get_tree().quit(int(errors>0))

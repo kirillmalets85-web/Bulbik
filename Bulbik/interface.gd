@@ -18,6 +18,7 @@ var aqua=Color("72f5da")
 var red=Color("ed4c48")
 var paper=Color("fff0ce")
 var needle
+var take_btn
 var flash
 var fade=0.0
 var font=SystemFont.new()
@@ -107,6 +108,7 @@ func command(id):
 		"party": g.change("party")
 		"banquet": g.bar.open_shift(true)
 		"hiccup": g.action()
+		"take": g.durak.take()
 		"retry": g.start(g.lv)
 		"next": g.start(g.next_route())
 		"pause": g.pause_game()
@@ -164,6 +166,7 @@ func refresh():
 	var lv=g.lv
 	var m=g.mode
 	info=null
+	take_btn=null
 	effect.visible=false
 	if m=="menu":
 		var x=cx if small else width*.26
@@ -189,14 +192,15 @@ func refresh():
 		label("18+   •   Алкоголь вредит здоровью",18,height-47,370,34,17)
 		button("Экран","full",width-274,18,124,54)
 	elif m=="chapters":
-		panel(682,616)
+		panel(682,686)
 		label("ВЫЛАЗКИ",cx-315,cy-295,630,57,39,ink)
 		label("Собирай бульбаксы и прокачивай свой бар",cx-316,cy-237,632,37,20,Color("7d3432"))
-		for idx in 8:
+		var slots=g.ROUTES.size()+1
+		for idx in slots:
 			var x=cx-311+318*(idx%2)
-			var y=cy-184+96*floori(idx/2.0)
-			if idx==7:
-				button("БУЛЬБАР   •   Б "+str(g.bank),"bar",x,y,302,82,true)
+			var y=cy-190+96*floori(idx/2.0)
+			if idx==slots-1:
+				button("БУЛЬБАР   •   Б "+str(g.bank),"bar",x,y,302,80,true)
 				continue
 			var id=g.ROUTES[idx]
 			var record=g.saved.get_value("income",str(id),0)
@@ -205,7 +209,7 @@ func refresh():
 			label(("СУПЕР-ИГРА" if id==6 else g.TIMES[id])+star,x+7,y+6,136,29,16,gold)
 			label(("Б "+str(record)) if record else "НОВАЯ",x+161,y+6,126,29,15,aqua)
 			label(g.NAMES[id],x,y+33,302,39,21)
-		button("Назад","menu",cx-145,cy+217,290,56)
+		button("Назад","menu",cx-145,cy+288,290,46)
 	elif g.paused or m in ["done","lost"]:
 		results()
 	elif m in ["bar","shop","party","shift_end"]: bar_menu()
@@ -231,7 +235,7 @@ func results():
 	var lv=g.lv
 	panel(648,594)
 	label(g.NAMES[lv],cx-313,cy-280,626,47,27,Color("aa4138"))
-	var title="ПЕРЕКУР" if g.paused else "ПРИПЛЫЛИ" if fail else "ПРИНЯТО!"
+	var title="ПЕРЕКУР" if g.paused else "ПРИПЛЫЛИ" if fail else ("ПОБЕДА!" if lv==9 else "ПРИНЯТО!")
 	label(title,cx-315,cy-232,630,66,44,ink)
 	if g.paused:
 		if lv!=8: label("В кармане  Б %d   •   При выходе добыча сгорит"%g.earnings,cx-314,cy-145,628,54,19,ink)
@@ -241,7 +245,7 @@ func results():
 		if lv!=8: button("Заново","retry",cx-225,cy+83,450,57)
 		button("В бар" if lv==8 else "Выбор вылазки","bar" if lv==8 else "chapters",cx-225,cy+165,450,64)
 		return
-	var causes={"red":"Светофор был против.","hole":"Местные рыбы просят добавки.","miss":"Тара оказалась одноразовой.","car":"Машина стояла. Бульбик не устоял.","person":"Миньон не уступил дорогу.","timeout":"Смена закончилась.","few":"Нужно сбить 30 миньонов. Сбито %d."%g.count,"wreath":"Завалили венками. Заказ выполнен."}
+	var causes={"red":"Светофор был против.","hole":"Местные рыбы просят добавки.","miss":"Тара оказалась одноразовой.","car":"Машина стояла. Бульбик не устоял.","person":"Миньон не уступил дорогу.","timeout":"Смена закончилась.","few":"Нужно сбить 30 миньонов. Сбито %d."%g.count,"wreath":"Завалили венками. Заказ выполнен.","durak":"Миньон вышел первым. Ты остался в дураках."}
 	label(causes.get(g.reason,"") if fail else g.ENDING[lv],cx-313,cy-171,626,48,20,ink)
 	badge("+ Б %d     •     В КАССЕ  %d"%[g.paid,g.bank],cx-239,cy-112,478,gold,ink,23)
 	label("Добыча %d   +   премия %d   +   бар %d"%[g.earnings,g.bonus,g.paid-g.earnings-g.bonus],cx-312,cy-61,624,37,18,ink)
@@ -315,10 +319,10 @@ func make_hud():
 	info=label("",cx-234,sy,468,58,21)
 	timer=badge("",17,149 if width<840 else 83,126,aqua,ink,17)
 	prompt=shadow_text("",cx-287,sy+63,574,46,23,gold)
-	var help={"walk":"WASD / стрелки    •    Пробел — тормоз","football":"Бей по окнам   •   Золотая цель дороже","charge":"Зажми пробел или ЛКМ. Отпусти для удара","ram":"A / D   •   Целься в золотой замок","catch":"Клик с упреждением   •   Зелёный прицел — лови","hill":"A / D — рули   •   Пробел — тормоз   •   Избегай бочек","boss":"A / D — уклоняйся   •   Наведи гроб для автоогня","shift":"Клик по гостю или A / D   •   Выбери его заказ"}.get(m,"")
+	var help={"walk":"WASD / стрелки    •    Пробел — тормоз","football":"Бей по окнам   •   Золотая цель дороже","charge":"Зажми пробел или ЛКМ. Отпусти для удара","ram":"A / D   •   Целься в золотой замок","catch":"Клик с упреждением   •   Зелёный прицел — лови","hill":"A / D — рули   •   Пробел — тормоз   •   Избегай бочек","boss":"A / D — уклоняйся   •   Наведи гроб для автоогня","durak":"Клик по карте — ход   •   Пробел — взять","shift":"Клик по гостю или A / D   •   Выбери его заказ"}.get(m,"")
 	var touch=DisplayServer.is_touchscreen_available()
 	if touch:
-		help="Рули пальцем слева" if m in ["walk","ram","hill","boss"] else "Коснись гостя и выбери заказ" if m=="shift" else "Целься касанием"
+		help="Рули пальцем слева" if m in ["walk","ram","hill","boss"] else "Коснись гостя и выбери заказ" if m=="shift" else "Нажми на карту   •   Кнопка — взять" if m=="durak" else "Целься касанием"
 		if m in ["walk","hill","charge"]:
 			button("Разгон" if m=="charge" else "Тормоз","hold" if m=="charge" else "slow",width-202,height-171,175,81,true)
 	chain=shadow_text("",width-209,81,192,43,19,aqua)
@@ -326,9 +330,13 @@ func make_hud():
 		if g.bar.banquet: help="Выбери гостя и подай оба блюда по порядку"
 		for i in 3:
 			button(str(i+1)+"   "+g.bar.NAMES[i],"dish"+str(i),cx-318+215*i,height-91,206,69,true)
+	if m=="durak":
+		take_btn=button("ВЗЯТЬ","take",cx+190,height-150,210,62,true)
+		take_btn.visible=false
 	if m=="walk" and g.lv==1:
 		if touch: button("ИК!","hiccup",width-202,height-269,175,81,true)
-		else: help="WASD — идти   •   E — икнуть   •   Пробел — тормоз"
+		else:
+			help="WASD — идти   •   E — икнуть   •   Пробел — тормоз"
 	if help: badge(help,cx-307,height-(148 if m=="shift" else 63),614,Color.WHITE,ink,18)
 	if m=="charge":
 		var my=height-215 if touch else height-120
@@ -393,6 +401,10 @@ func update_hud():
 			prompt.text="ЗОЛОТАЯ  ×2" if g.count%5==4 else "Полёт  %.2f с"%g.launch_time
 		"hill": text="Сбито %d/%d   •   %d м   •   ×%d"%[g.count,g.Hill.GOAL,maxi(0,ceili(g.finish-g.pos.y)),g.combo]
 		"boss": text="Тамада  %d/18   •   Жизни %d"%[18-g.count,g.lives]
+		"durak":
+			var d=g.durak
+			text="Ты %d • Миньон %d • Колода %d • Козырь %s"%[d.player_hand.size(),d.minion_hand.size(),d.deck.size(),d.suit_name(d.trump)]
+			if is_instance_valid(take_btn): take_btn.visible=d.turn=="player_defend"
 		"shift":
 			text="Банкет %d/%d    •    Ошибки %d"%[g.count,g.bar.target,g.misses] if g.bar.banquet else "Подано %d    •    Ошибки %d"%[g.count,g.misses]
 			var row=g.bar.lanes[g.bar.lane]
