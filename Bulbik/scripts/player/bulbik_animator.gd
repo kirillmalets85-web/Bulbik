@@ -71,6 +71,11 @@ func apply_now(pose: PoseTarget) -> void:
 	_apply_skeleton(_current)
 
 
+func apply_at_phase(pose: PoseTarget, phase: float) -> void:
+	_phase = phase
+	apply_now(pose)
+
+
 func current_pose() -> PoseTarget:
 	return _current
 
@@ -86,6 +91,48 @@ func get_bone_global_position(bone_key: StringName) -> Vector3:
 ## Позиция правой кисти в мировых координатах.
 func get_right_hand_position() -> Vector3:
 	return get_bone_global_position(B_HAND_R)
+
+
+# Двухзвенная рука. Сохраняем длины костей и сгибаем локоть вниз.
+func reach_hand(right: bool, goal: Vector3, weight: float, max_stretch := 1.0) -> void:
+	if weight <= 0.001: return
+	var arm := B_ARM_R if right else B_ARM_L
+	var elbow := B_FOREARM_R if right else B_FOREARM_L
+	var hand := B_HAND_R if right else &"LeftHand"
+	var shoulder := get_bone_global_position(arm)
+	var forearm := get_bone_global_position(elbow)
+	var wrist := get_bone_global_position(hand)
+	var a := shoulder.distance_to(forearm)
+	var b := forearm.distance_to(wrist)
+	var axis := wrist.lerp(goal, weight) - shoulder
+	var stretch := clampf(axis.length()/(a+b),1.0,max_stretch)
+	if stretch>1.0:
+		# Короткие руки героя слегка вытягиваются при замахе.
+		for part in [elbow,hand]:
+			var bone: int = _bones[part]
+			_skeleton.set_bone_pose_position(bone,_skeleton.get_bone_rest(bone).origin*stretch)
+		a*=stretch
+		b*=stretch
+	var length := clampf(axis.length(), absf(a-b)+.001, a+b-.001)
+	axis = axis.normalized()
+	var bend := Vector3.DOWN.slide(axis)
+	if bend.length_squared() < .001: bend = Vector3.BACK.slide(axis)
+	var along := (a*a-b*b+length*length)/(2*length)
+	var middle := shoulder + axis*along + bend.normalized()*sqrt(maxf(0,a*a-along*along))
+	_turn_bone(arm,elbow,middle)
+	_turn_bone(elbow,hand,shoulder+axis*length)
+
+
+func _turn_bone(bone: StringName, child: StringName, end: Vector3) -> void:
+	var idx: int = _bones[bone]
+	var parent := _skeleton.get_bone_parent(idx)
+	var parent_basis := (_skeleton.global_basis * _skeleton.get_bone_global_pose(parent).basis).inverse()
+	var origin := get_bone_global_position(bone)
+	var before := parent_basis*(get_bone_global_position(child)-origin)
+	var after := parent_basis*(end-origin)
+	if before.length_squared() < 0.000001 or after.length_squared() < 0.000001: return
+	var turn := Quaternion(before.normalized(),after.normalized())
+	_skeleton.set_bone_pose_rotation(idx,turn*_skeleton.get_bone_pose_rotation(idx))
 
 
 func _process(delta: float) -> void:
@@ -156,7 +203,7 @@ func _apply_skeleton(c: PoseTarget) -> void:
 	_add_rotation(rots, B_SPINE, AXIS_X, deg_to_rad(c.spine_side * 0.5))
 	_add_rotation(rots, B_SPINE2, AXIS_X, deg_to_rad(c.spine_side * 0.5))
 	_add_rotation(rots, B_HEAD, AXIS_Y, deg_to_rad(c.head_nod))
-	_add_rotation(rots, B_HEAD, AXIS_Z, deg_to_rad(c.spine_twist * 0.25))
+	_add_rotation(rots, B_HEAD, AXIS_Z, deg_to_rad(c.head_yaw + c.spine_twist * 0.25))
 
 	# --- Смещение таза: приседание, дыхание, покачивание в беге ---
 	var dz := c.hips_height

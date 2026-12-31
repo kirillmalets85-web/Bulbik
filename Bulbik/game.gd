@@ -2,6 +2,7 @@ extends Node3D
 
 const P=preload("res://scripts/world/props.gd")
 const Bar=preload("res://scripts/bar.gd")
+const Street=preload("res://scripts/street.gd")
 const Hill=preload("res://scripts/hill.gd")
 const Boss=preload("res://scripts/last_orders.gd")
 const Durak=preload("res://scripts/durak.gd")
@@ -9,15 +10,15 @@ const Lake=preload("res://scripts/world/lake.gd")
 const ROUTES=[1,2,3,4,5,7,6,9]
 const TIMES=["","07:00","09:00","12:00","14:00","17:00","00:00","19:00","БУЛЬБАР","21:00"]
 const NAMES=["","Стеклянная походка","Моржи поневоле","Стеклопакет","Открыто с ноги","Обратная тара","Гроб на форсаже","Тазовый спорт","У ДНА","Дурак с миньоном"]
-const JOKES=["","На зелёный! Нажми E, чтобы икотой раскидать толпу.","Три переправы. На тонком льду тормози пробелом.","Три партии окон. Мишень стоит дороже.","Зажми для разгона. Отпусти и рули в дверь.","Целься на полсекунды вперёд. Золотые вдвойне!","Обстреляй Тамаду картошкой. Берегись венков!","Сбей 30 миньонов. Трамплины разгоняют таз!","За стойкой не до карт.","Побей карту миньона или возьми. Кто первый выйдет — тот и прав."]
-const ENDING=["","Пешком быстрее. И права целы.","Рыба видела всё. Рыба молчит.","Теперь это пункт приёма стеклобоя.","Постучал. Открыли вместе с коробкой.","Ни капли мимо кассы. Почти.","Похороны отменяются. Банкет оплачен!","Таз прошёл техосмотр. Горка не прошла.","Смена закрыта.","Миньон остался в дураках. Долг закрыт."]
-const GOALS=["","Подбери 12 крышек","Подбери 12 крышек","Не больше 3 промахов","Уложись в 5 разбегов","Не больше 2 промахов","Победи без урона","Сбей 45 миньонов","Выйди в плюс","Возьми не больше 2 взяток"]
-const END=[0,56,60,23,25,20,0,540,0,0]
-const LIMIT=[0,145,156,100,80,90,80,75,0,180]
+const JOKES=["","Прыгай через барьеры. Подбирай бутылки и сбивай миньонов!","Три переправы. На тонком льду тормози пробелом.","Три партии окон. Мишень стоит дороже.","Зажми для разгона. Отпусти и рули в дверь.","Целься на полсекунды вперёд. Золотые вдвойне!","Обстреляй Тамаду картошкой. Берегись венков!","Пять заездов верхом на мишке. Прыгай через преграды!","За стойкой не до карт.","Побей карту миньона или возьми. Кто первый выйдет — тот и прав."]
+const ENDING=["","Пешком быстрее. И права целы.","Рыба видела всё. Рыба молчит.","Теперь это пункт приёма стеклобоя.","Постучал. Открыли вместе с коробкой.","Ни капли мимо кассы. Почти.","Похороны отменяются. Банкет оплачен!","Мишка ещё трезв. Чего не скажешь о наезднике.","Смена закрыта.","Миньон остался в дураках. Долг закрыт."]
+const GOALS=["","Подбери 45 крышек","Подбери 12 крышек","Не больше 3 промахов","Уложись в 5 разбегов","Не больше 2 промахов","Победи без урона","Сбей 165 миньонов","Выйди в плюс","Бери со стола не больше двух раз"]
+const END=[0,300,60,23,25,20,0,2700,0,0]
+const LIMIT=[0,360,156,100,80,90,80,265,0,300]
 const SAVE="user://day.cfg"
-const STOPS=[15.0,36.0]
-const AUTOS=[[-3.75,6],[2.96,24],[-2.3,30],[3.82,45],[-3.98,50]]
-const NPC=[4.5,9.5,20.9,27,31.3,41.8,47.89,52.83]
+const STOPS=[259.0,280.0,62.0,184.0]
+const AUTOS=[[-3.75,250],[2.96,268],[-2.3,274],[3.82,289],[-3.98,294]]
+const NPC=[248.5,253.5,264.9,271,275.3,285.8,291.89,296.83]
 const CARS=["3a76d6","cf3b2e","e9e5da","2f8f63","e0a52a","6d7280","8b3fb8","1b2a3a"]
 @onready var cam=$Camera3D
 @onready var actor=$Actor
@@ -73,6 +74,7 @@ var lanterns=[]
 var bar
 var durak
 var hill
+var street
 var boss
 var lake
 var charging=false
@@ -85,10 +87,7 @@ var caught=false
 var prize_ring
 var launch_time=.52
 var street_offset=0.0
-var hiccup=0.0
 var stunned={}
-var pulse_ring
-var pulse_pos=Vector3.ZERO
 var chaser
 var door_target
 var muted=false
@@ -112,7 +111,11 @@ func _ready():
 	local_save=("res://" if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()+"/")+"bulbik_progress.cfg"
 	if not test:
 		var path=SAVE
-		if FileAccess.file_exists(local_save) and (not FileAccess.file_exists(SAVE) or FileAccess.get_modified_time(local_save)>=FileAccess.get_modified_time(SAVE)):
+		# После переименования читаем прежний профиль, если нового ещё нет.
+		if not FileAccess.file_exists(path):
+			var previous=OS.get_user_data_dir().get_base_dir().path_join("Буль-буль Талисман Писька/day.cfg")
+			if FileAccess.file_exists(previous): path=previous
+		if FileAccess.file_exists(local_save) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(local_save)>=FileAccess.get_modified_time(path)):
 			path=local_save
 		saved.load(path)
 		bank=saved.get_value("bar","bank",0)
@@ -189,6 +192,7 @@ func start(level):
 	bar=null
 	durak=null
 	hill=null
+	street=null
 	boss=null
 	lake=null
 	obj.clear()
@@ -223,7 +227,6 @@ func start(level):
 	launch_time=.52
 	checkpoint=Vector2.ZERO
 	street_offset=randf_range(0,2)
-	hiccup=0
 	stunned.clear()
 	dress_world()
 	var env=Environment.new()
@@ -263,7 +266,12 @@ func start(level):
 
 	match lv:
 		1,2:
-			if lv==2:
+			if lv==1:
+				street=Street.new()
+				world.add_child(street)
+				street.setup(self)
+				setup_lights()
+			else:
 				lake=Lake.new()
 				world.add_child(lake)
 			build_route()
@@ -294,9 +302,10 @@ func start(level):
 			durak=Durak.new()
 			world.add_child(durak)
 			durak.setup(self)
-	change("menu" if lv==0 else "bar" if lv==8 else "drink")
+	change("menu" if lv==0 else "bar" if lv==8 else "hill" if lv==7 else "drink")
+	if lv==7: ui.pop("ПОЛЯРНЫЙ ЭКСПРЕСС")
 	pose()
-	if lv: sound("bell" if lv in [6,8] else "glass")
+	if lv: sound("card" if lv==9 else "bell" if lv in [6,8] else "glass")
 
 func change(next):
 	mode=next
@@ -320,7 +329,7 @@ func drop_combo():
 
 func finish_level(won=true):
 	if mode in ["lost","done"]: return
-	star=won and [false,caps>=12,caps>=12,misses<=3,attempts<=5,misses<=2,misses==0,count>=Hill.PERFECT,false,misses<=2][lv]
+	star=won and [false,caps>=45,caps>=12,misses<=3,attempts<=5,misses<=2,misses==0,count>=Hill.PERFECT,false,misses<=2][lv]
 	if star: saved.set_value("session_stars",str(lv),true)
 	if won:
 		saved.set_value("best_run",str(lv),minf(elapsed,saved.get_value("best_run",str(lv),99999.0)))
@@ -337,6 +346,7 @@ func finish_level(won=true):
 func fail(cause):
 	if safe>0: return
 	reason=cause
+	if street: street.reset_flight()
 	lives-=1
 	drop_combo()
 	vel=Vector2.ZERO
@@ -382,7 +392,7 @@ func burst(at,col):
 func sound(kind):
 	if muted or test: return
 	if not sounds.has(kind):
-		var params={"step":[110,0.15,0.5],"glass":[1750,0.35,0.01],"gulp":[200,0.69,0.04],"horn":[345,0.69,0.04],"break":[1650,0.76,0.76],"splash":[350,0.84,0.6],"thud":[117,0.41,0.38],"bell":[228,2.25,0.001],"wood":[124,0.59,0.75],"pop":[410,.16,.06],"fizz":[670,.34,.48],"boing":[180,.35,.025],"zoom":[88,.55,.12]}[kind]
+		var params={"step":[110,0.15,0.5],"glass":[1750,0.35,0.01],"gulp":[200,0.69,0.04],"horn":[345,0.69,0.04],"break":[1650,0.76,0.76],"splash":[350,0.84,0.6],"thud":[117,0.41,0.38],"bell":[228,2.25,0.001],"wood":[124,0.59,0.75],"pop":[410,.16,.06],"fizz":[670,.34,.48],"boing":[180,.35,.025],"zoom":[88,.55,.12],"click":[2190,.103,.59],"card":[628,.151,.94],"shot":[112,.62,.77]}[kind]
 		var wav=AudioStreamWAV.new()
 		wav.format=AudioStreamWAV.FORMAT_16_BITS
 		wav.mix_rate=22050
@@ -396,7 +406,10 @@ func sound(kind):
 			phase+=TAU*params[0]/22050*(0.54+2*pulse if kind=="gulp" else .55+sin(u*4)*2.3 if kind=="boing" else .35+u*2.4 if kind in ["pop","zoom"] else 1.0)
 			var tone=sin(phase)+0.46*sin(phase*1.498)+0.22*sin(phase*3.11)
 			var sample=lerpf(tone,randf_range(-1,1),params[2])*exp(-pulse*4)*minf(i/40.0,1)
-			bytes.encode_s16(i*2,int(sample*10500))
+			if kind=="shot":
+				sample=randf_range(-1.0,1.0)*exp(-u*12)+.78*sin(phase*(1.0-.47*u))*exp(-u*6)
+			elif kind=="click": sample*=1.8
+			bytes.encode_s16(i*2,clampi(int(sample*10500),-32768,32767))
 		wav.data=bytes
 		sounds[kind]=wav
 	var p=AudioStreamPlayer.new()
@@ -410,24 +423,8 @@ func sound(kind):
 func signal_time(j):
 	return fposmod(time+(j*2.55)+street_offset,8.0)
 
-func shout():
-	if hiccup>0: return
-	hiccup=3.8
-	pulse_pos=Vector3(pos.x,.12,-pos.y)
-	sound("boing")
-	ui.pop("И-И-ИК!")
-	for i in 8:
-		var npc=obj["npc"+str(i)]
-		if npc.position.distance_to(pulse_pos)<4.8:
-			if not stunned.has(npc): reward(2)
-			stunned[npc]=time+1.85
-
 func streets():
-	var u=clampf((3.8-hiccup)*2.2,0,1)
-	pulse_ring.visible=u<1
-	pulse_ring.position=pulse_pos
-	pulse_ring.scale=Vector3(.1+u*9.5,.05+(1-u)*1.9,.1+u*9.5)
-	for j in 2:
+	for j in STOPS.size():
 		var t=signal_time(j)
 		for k in 2:
 			var heads=lanterns[j*2+k]
@@ -438,24 +435,6 @@ func streets():
 				var car=obj["car"+str(j*4+k*2+n)]
 				car.visible=t<3.5 and cross!=j and reason!="red"
 				car.position.x=(1 if k==0 else -1)*(t*12-22+n*14)
-	for i in 8:
-		var t=time*(.36+i%3*.089+stage*.053)+1.62+i*1.48+street_offset
-		var npc=obj["npc"+str(i)]
-		var left=-5.16
-		var right=5.16
-		for auto in parked:
-			if abs(auto.position.z+NPC[i])<2.82:
-				if auto.position.x<0: left=auto.position.x+1.66
-				else: right=auto.position.x-1.66
-		npc.position.x=lerpf(left,right,.5+.5*sin(t))
-		var remaining=maxf(stunned.get(npc,0.0)-time,0.0)
-		npc.position.y=sin(PI*remaining/1.85)*3.58
-		npc.rotation.z=TAU*remaining/1.85
-		var minion=minions["npc"+str(i)]
-		minion.set_travel(signf(cos(t)),clampf(absf(cos(t))*1.3,.35,1.0))
-	if stage>1:
-		chaser.position.x=3.36*sin(time*(.8+.18*stage))-signf(parked[3].position.x)*1.28
-		chaser.set_travel(signf(cos(time*(.8+.18*stage))))
 
 func dress_world():
 	minions.clear()
@@ -525,20 +504,23 @@ func dress_world():
 				watcher.snap_facing()
 				guests[guests.size()]=watcher
 	if lv==1:
-		for i in 4:
-			var post=obj["lamp"+str(i)+"0"].position
-			var lights=[]
-			for j in 3:
-				var loc=post+Vector3(0,.15-j*.525,0)
-				P.part(world,"cyl",loc,Vector3(.49,.1,.49),"273044").rotation.x=PI/2
-				var lamp=P.part(world,"ball",loc+Vector3.BACK*.04,Vector3(.43,.43,.15),["ff3e27","ffce0a","31ff91"][j],true)
-				lights.append(lamp)
-			lanterns.append(lights)
-			for j in 2: obj["lamp"+str(i)+str(j)].hide()
-		chaser=P.fan(world,Vector3(0,0,-43.9),1.68)
+		chaser=P.fan(world,Vector3.ZERO,1.68)
 		chaser.hide()
-		pulse_ring=P.part(world,"ring",Vector3.ZERO,Vector3.ONE,"ffca3a",true)
-		pulse_ring.hide()
+
+func setup_lights():
+	for i in 4:
+		add_lights(obj["lamp"+str(i)+"0"].position)
+		for j in 2: obj["lamp"+str(i)+str(j)].hide()
+	# Сначала идут два перехода у приёмки.
+	lanterns=lanterns.slice(4)+lanterns.slice(0,4)
+
+func add_lights(post):
+	var lights=[]
+	for j in 3:
+		var loc=post+Vector3(0,.15-j*.525,0)
+		P.part(world,"cyl",loc,Vector3(.49,.1,.49),"273044").rotation.x=PI/2
+		lights.append(P.part(world,"ball",loc+Vector3.BACK*.04,Vector3(.43,.43,.15),["ff3e27","ffce0a","31ff91"][j],true))
+	lanterns.append(lights)
 
 func clear_children(node):
 	for child in node.get_children():
@@ -555,17 +537,7 @@ func build_route():
 	for i in 3: obj["cap"+str(i)].hide()
 	var points=[]
 	if lv==1:
-		chaser.visible=stage>1
-		stunned.clear()
-		hiccup=0
-		for i in parked.size():
-			var side=1 if (i+stage)%3>0 else -1
-			parked[i].position.x=AUTOS[i][0]*side
-		for d in [3,7,10,15,21,25,29,36,43,48,52]:
-			var x=randf_range(-3.9,3.9) if d not in STOPS else 0
-			for car in parked:
-				if abs(car.position.z+d)<3.0 and abs(x-car.position.x)<2.1: x=-signf(car.position.x)*1.3
-			points.append(Vector2(x,d))
+		points=street.build(stage)
 	else:
 		points=lake.build(stage)
 	for pt in points:
@@ -585,7 +557,7 @@ func collect():
 			sound("pop")
 
 func walk(dt,axis):
-	var slow=brake or Input.is_physical_key_pressed(KEY_SPACE)
+	var slow=brake or (lv!=1 and Input.is_physical_key_pressed(KEY_SPACE))
 	var speed=1.85 if slow else 6.1 if lv==2 else 7.3 if Input.is_physical_key_pressed(KEY_SHIFT) else 5.6
 	var desired=axis*speed
 	desired.x+=(sin(time*2.38)+sin(time*1.3)*.47)*buzz*1.18*axis.length()*(.15 if slow else 1.0)
@@ -598,13 +570,13 @@ func walk(dt,axis):
 	pos.y=clampf(pos.y,0,finish-1.11)
 	if vel.length()>.15:
 		actor.rotation.y=lerp_angle(actor.rotation.y,atan2(-vel.x,vel.y),1-exp(-13*dt))
-		if step_time<=0:
+		if step_time<=0 and (not street or street.jump==0):
 			sound("step")
 			step_time=.29
 	message=""
 	if lv<=2: collect()
 	if lv==1:
-		for i in 2:
+		for i in STOPS.size():
 			var r=pos.y-STOPS[i]
 			var t=signal_time(i)
 			if cross==i:
@@ -629,12 +601,8 @@ func walk(dt,axis):
 				message=""
 		for car in parked:
 			if abs(pos.x-car.position.x)<1.29 and abs(pos.y+car.position.z)<2.41: return fail("car")
-		for i in 8:
-			var npc=obj["npc"+str(i)]
-			if stunned.get(npc,0)<=time and pos.distance_to(Vector2(npc.position.x,NPC[i]))<.74: return fail("person")
-		if stage>1 and pos.distance_to(Vector2(chaser.position.x,43.9))<.88: return fail("person")
-		if pos.y>19.5 and checkpoint.y<19: checkpoint=Vector2(0,19.5)
-		if pos.y>40.5 and checkpoint.y<40: checkpoint=Vector2(0,40.5)
+		street.collide()
+		if mode!="walk": return
 	elif lv==2:
 		for h in lake.holes:
 			if pos.distance_to(Vector2(h.x,h.y))<h.z+.04: return fail("hole")
@@ -696,7 +664,8 @@ func action():
 		"boss": boss.fire()
 		"durak": durak.action()
 		"walk":
-			if lv==1: shout()
+			if lv==1: street.leap()
+		"hill": hill.leap()
 
 func release_charge():
 	if not charging or paused or mode!="charge": return
@@ -851,31 +820,32 @@ func tick(dt,axis):
 	if mode=="chapters": return
 	age+=dt
 	time+=dt
-	hiccup-=dt
 	safe-=dt
 	chain_time-=dt
 	if chain_time<=0: combo=0
 	step_time-=dt
 	shake*=exp(-6*dt)
-	if lv==1: streets()
+	if lv==1:
+		streets()
+		street.update(dt)
 	if lv==2: lake.update(time,dt)
 	if lv==8:
 		bar.update(dt,axis)
 		return
 	if lv==9 and mode not in ["drink","menu","chapters"]:
-		if mode in ["durak","success"]:
+		if mode=="durak":
 			elapsed+=dt
 			buzz=move_toward(buzz,clampf(.08+.8*count/15.0+elapsed/LIMIT[lv]*1.55,buzz,1),dt*.12)
-			if mode=="durak" and elapsed>=LIMIT[lv]:
+			if elapsed>=LIMIT[lv]:
 				reason="timeout"
-				finish_level(false)
+				durak.end_game(false)
 				return
-		durak.update(dt,axis)
+		durak.update(dt)
 		return
 	if mode in ["walk","football","charge","ram","rebound","catch","boss","hill"]:
 		elapsed+=dt
-		var progress=[0,(stage-1+pos.y/56)/3,(stage-1+pos.y/60)/3,count/24.0,count/5.0,count/15.0,count/18.0,pos.y/540.0][lv]
-		buzz=move_toward(buzz,clampf(.08+.8*maxf(progress,elapsed/LIMIT[lv]*1.55)+elapsed*.003,buzz,1),dt*.12)
+		var progress=[0,(stage-1+pos.y/300)/3,(stage-1+pos.y/60)/3,count/24.0,count/5.0,count/15.0,count/18.0,pos.y/2700.0][lv]
+		if lv!=7: buzz=move_toward(buzz,clampf(.08+.8*maxf(progress,elapsed/LIMIT[lv]*1.55)+elapsed*.003,buzz,1),dt*.12)
 		if elapsed>=LIMIT[lv]:
 			reason="timeout"
 			finish_level(false)
@@ -885,12 +855,12 @@ func tick(dt,axis):
 		aim=aim.clamp(Vector2(-6.55,.41),Vector2(6.55,5.54))
 	match mode:
 		"drink":
-			if age-dt<.55 and age>=.55: sound("gulp")
+			if age-dt<.55 and age>=.55: sound("card" if lv==9 else "gulp")
 			if age>=2.29:
 				if obj.has("house"): obj.house.hide()
 				pos.y=.1
 				actor.rotation.y=0
-				change("hill" if lv==7 else "boss" if lv==6 else "durak" if lv==9 else "walk")
+				change("boss" if lv==6 else "durak" if lv==9 else "walk")
 				if lv==6: boss.begin()
 				if lv==9: durak.begin()
 		"walk": walk(dt,axis)
@@ -948,7 +918,7 @@ func camera_at(eye,focus,fov,ratio=1.0):
 	cam.fov=rad_to_deg(2*atan(tan(deg_to_rad(fov*.5))*maxf(1,ratio*size.y/size.x)))
 	cam.position=eye+Vector3(sin(time*91),cos(time*83)*.64,0)*shake*(.25 if reduced else 1.0)
 	cam.look_at(focus)
-	if not reduced: cam.rotate_z(.022*buzz*sin(time*1.9))
+	if not reduced and lv!=9: cam.rotate_z(.022*buzz*sin(time*1.9))
 
 func pose():
 	var z=-pos.y
@@ -997,7 +967,7 @@ func pose():
 	elif lv==6:
 		boss.pose(p)
 	elif lv==7:
-		hill.pose(p)
+		sip=hill.pose(p)
 	elif lv<=2 or mode=="walk":
 		var near=smoothstep(finish-12,finish-3,pos.y) if lv<=2 else 0
 		camera_at(Vector3(pos.x*.8,(7.35 if lv==2 else 5.94)-near*2.14,z+6.58),Vector3(pos.x*.65,.54+near*1.85,z-(5.42 if lv==2 else 4.33)),56,.93)
@@ -1039,15 +1009,20 @@ func pose():
 		obj.bottle.visible=caught and flight>=launch_time and flight<launch_time+.33
 		camera_at(Vector3(0,1.93,z+10.38),Vector3(0,2.13,z),43,1.42)
 	if mode=="walk": p.arm_down_l=44
+	if street: street.pose(p)
 	body.set_target(p)
 	obj.bag.position=body.get_bone_global_position(&"LeftHand")+Vector3.UP*.05
 	obj.bag.rotation=Vector3(sin(time*12)*run*.21,actor.rotation.y,0)
 	obj.bottle.position=body.get_right_hand_position()+actor.basis.z*-.058
 	obj.bottle.rotation=Vector3(0,0 if lv==0 or lv==5 and mode!="drink" else PI,.14-1.98*sip)
+	if lv==7 or (lv==1 and mode=="walk"):
+		var angle=.14-1.98*sip
+		var orient=actor.global_basis.orthonormalized()*Basis(Vector3.UP,PI-.26*sip)*Basis(Vector3.BACK,angle)
+		obj.bottle.global_basis=orient.scaled(Vector3.ONE*1.28)
 	if sip>0:
 		# Местная ось +Y кончается верхней гранью пробки. Учтён масштаб меша 1.28.
 		var lips=body.mouth_position()
-		obj.bottle.rotation.y=PI-.26*sip
+		if lv!=7: obj.bottle.rotation.y=PI-.26*sip
 		obj.bottle.position=obj.bottle.position.lerp(lips-obj.bottle.basis.y*.3575,sip)
 
 func _physics_process(dt):
@@ -1072,7 +1047,7 @@ func pause_game():
 		charging=false
 		pressure=0
 		reset_touch()
-		body.set_process(not paused)
+		body.set_process(not paused and mode!="finale")
 		world.process_mode=Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 		flakes.speed_scale=0 if paused else 1
 		ui.refresh()
@@ -1100,14 +1075,18 @@ func _unhandled_input(e):
 					"done","lost": ui.command("chapters")
 					_: pause_game()
 			KEY_E:
-				if mode=="walk" and lv==1: action()
+				if mode=="walk" and lv==1 and not paused: street.toss()
 			KEY_M: ui.command("mute")
 			KEY_R:
 				if lv in ROUTES and not paused: start(lv)
 			KEY_1,KEY_2,KEY_3:
 				if mode=="shift" and not paused: bar.serve(e.physical_keycode-KEY_1)
+			KEY_LEFT,KEY_RIGHT:
+				if mode=="durak" and not paused: durak.board.navigate(-1 if e.physical_keycode==KEY_LEFT else 1)
 			KEY_SPACE,KEY_ENTER:
 				if paused: pause_game()
+				elif mode=="durak" and e.physical_keycode==KEY_ENTER: durak.board.navigate(0)
+				elif mode=="finale": durak.finale.skip()
 				elif mode=="menu": ui.command("chapters")
 				elif mode=="done": start(next_route())
 				elif mode=="lost": start(lv)
@@ -1124,15 +1103,17 @@ func _unhandled_input(e):
 			origin=e.position
 	if e is InputEventScreenDrag and move_touch==e.index:
 		joy=((e.position-origin)*Vector2(1,-1)/85).limit_length()
+	if e is InputEventMouseMotion and mode=="durak": durak.board.hover(e.position)
 	if e is InputEventMouseMotion and mode in ["football","catch"]: point(e.position)
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if not e.pressed: return
-		if mode=="durak": durak.click(e.position)
+		if mode=="durak": durak.board.click(e.position)
 		elif mode=="shift": bar.pick_lane(e.position)
+		elif mode=="walk" and lv==1 and not DisplayServer.is_touchscreen_available(): street.toss()
 		elif mode in ["football","catch"]:
 			point(e.position)
 			action()
-		elif not (mode in ["charge","walk"] and DisplayServer.is_touchscreen_available()): action()
+		elif not (mode in ["charge","walk","hill"] and DisplayServer.is_touchscreen_available()): action()
 
 func simulate(seconds,axis=Vector2.ZERO):
 	for j in roundi(seconds*90):

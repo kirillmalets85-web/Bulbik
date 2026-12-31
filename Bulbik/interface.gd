@@ -12,12 +12,15 @@ var gain_time=0.0
 var chain
 var effect
 var fx
+var cinema
 var cx
 var cy
 var aqua=Color("72f5da")
 var red=Color("ed4c48")
 var paper=Color("fff0ce")
 var needle
+const CardTable=preload("res://scripts/card_table.gd")
+var line
 var take_btn
 var flash
 var fade=0.0
@@ -93,6 +96,8 @@ func button(s,id,x,y,w,h,primary=false):
 	elif id=="hold":
 		b.button_down.connect(g.action)
 		b.button_up.connect(g.release_charge)
+	elif id in ["jump","toss"]:
+		b.button_down.connect(command.bind(id))
 	else: b.pressed.connect(command.bind(id))
 	return b
 
@@ -107,8 +112,10 @@ func command(id):
 		"work": g.bar.open_shift()
 		"party": g.change("party")
 		"banquet": g.bar.open_shift(true)
-		"hiccup": g.action()
-		"take": g.durak.take()
+		"jump": g.action()
+		"toss": g.street.toss()
+		"take": g.durak.action()
+		"skip": g.durak.finale.skip()
 		"retry": g.start(g.lv)
 		"next": g.start(g.next_route())
 		"pause": g.pause_game()
@@ -182,7 +189,7 @@ func refresh():
 		var logo=TextureRect.new()
 		logo.texture=load("res://data/logo.png")
 		logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		place(logo,x-w*.5,75 if small else cy-w*.395,w,w*.44)
+		place(logo,x-w*.5,92 if small else cy-w*.336,w,w*logo.texture.get_height()/logo.texture.get_width())
 		logo.pivot_offset=logo.size*.5
 		logo.rotation=-.067
 		var y=height-258 if small else cy+w*.102
@@ -216,11 +223,22 @@ func refresh():
 	elif m=="drink":
 		rect(0,height-172,width,172,Color("101831cf"),0)
 		label(g.TIMES[lv]+"     "+g.NAMES[lv],0,height-170,width,64,34,gold)
-		label(g.JOKES[lv],0,height-111,width,45,20)
+		label(g.JOKES[lv],0,height-111,width,45,18 if small else 20)
 		label("★   "+g.GOALS[lv],0,height-64,width,42,20,aqua)
 	elif m in ["delivery","glazier","success"]:
 		var text="ПРИНЯТО!" if m=="success" else "СЛЕДУЮЩИЙ РЕЙС" if m=="delivery" else "ВСТАВИЛИ НОВЫЕ!"
 		shadow_text(text,0,height*.21,width,70,41,gold)
+	elif m=="finale":
+		var film=place(ColorRect.new(),0,0,width,height)
+		cinema=ShaderMaterial.new()
+		cinema.shader=preload("res://scripts/world/cinema.gdshader")
+		film.material=cinema
+		var bar_size=maxf(80,(height-width*1.02)*.5)
+		rect(0,0,width,bar_size,Color("100e1d"),0)
+		rect(0,height-bar_size,width,bar_size,Color("100e1d"),0)
+		line=label("",0,height-bar_size+7,width,62,26,gold)
+		button("Пропустить","skip",18,15,182,54)
+		button("II","pause",width-210,18,62,54)
 	elif m!="crash": make_hud()
 	button("Звук –" if g.muted else "Звук +","mute",width-135,18,116,54)
 	flash=shadow_text("",0,height*.255,width,65,35,gold)
@@ -245,7 +263,7 @@ func results():
 		if lv!=8: button("Заново","retry",cx-225,cy+83,450,57)
 		button("В бар" if lv==8 else "Выбор вылазки","bar" if lv==8 else "chapters",cx-225,cy+165,450,64)
 		return
-	var causes={"red":"Светофор был против.","hole":"Местные рыбы просят добавки.","miss":"Тара оказалась одноразовой.","car":"Машина стояла. Бульбик не устоял.","person":"Миньон не уступил дорогу.","timeout":"Смена закончилась.","few":"Нужно сбить 30 миньонов. Сбито %d."%g.count,"wreath":"Завалили венками. Заказ выполнен.","durak":"Миньон вышел первым. Ты остался в дураках."}
+	var causes={"red":"Светофор был против.","hole":"Местные рыбы просят добавки.","miss":"Тара оказалась одноразовой.","car":"Машина стояла. Бульбик не устоял.","person":"Миньон не уступил дорогу.","timeout":"Смена закончилась.","hurdle":"Барьер оказался выше самооценки.","few":"Нужно сбить %d миньонов. Сбито %d."%[g.Hill.GOAL,g.count],"wreath":"Завалили венками. Заказ выполнен.","durak":"Миньон вышел первым. Ты остался в дураках."}
 	label(causes.get(g.reason,"") if fail else g.ENDING[lv],cx-313,cy-171,626,48,20,ink)
 	badge("+ Б %d     •     В КАССЕ  %d"%[g.paid,g.bank],cx-239,cy-112,478,gold,ink,23)
 	label("Добыча %d   +   премия %d   +   бар %d"%[g.earnings,g.bonus,g.paid-g.earnings-g.bonus],cx-312,cy-61,624,37,18,ink)
@@ -316,14 +334,17 @@ func make_hud():
 	buzz_bar=rect(29,56,1,8,red,4)
 	buzz_bar.visible=m!="shift"
 	rect(cx-235,sy,470,58,ink)
-	info=label("",cx-234,sy,468,58,21)
-	timer=badge("",17,149 if width<840 else 83,126,aqua,ink,17)
+	info=label("",cx-234,sy,468,58,18 if m in ["hill","durak"] else 21)
+	timer=badge("",cx-63 if width<890 else 17,25 if width<890 else 83,126,aqua,ink,17)
 	prompt=shadow_text("",cx-287,sy+63,574,46,23,gold)
-	var help={"walk":"WASD / стрелки    •    Пробел — тормоз","football":"Бей по окнам   •   Золотая цель дороже","charge":"Зажми пробел или ЛКМ. Отпусти для удара","ram":"A / D   •   Целься в золотой замок","catch":"Клик с упреждением   •   Зелёный прицел — лови","hill":"A / D — рули   •   Пробел — тормоз   •   Избегай бочек","boss":"A / D — уклоняйся   •   Наведи гроб для автоогня","durak":"Клик по карте — ход   •   Пробел — взять","shift":"Клик по гостю или A / D   •   Выбери его заказ"}.get(m,"")
+	var help={"walk":"WASD / стрелки    •    Пробел — тормоз","football":"Бей по окнам   •   Золотая цель дороже","charge":"Зажми пробел или ЛКМ. Отпусти для удара","ram":"A / D   •   Целься в золотой замок","catch":"Клик с упреждением   •   Зелёный прицел — лови","hill":"A / D — рули   •   S — тормоз   •   Пробел — прыжок","boss":"A / D — уклоняйся   •   Наведи гроб для автоогня","durak":"Клик по карте — ход   •   Пробел — взять","shift":"Клик по гостю или A / D   •   Выбери его заказ"}.get(m,"")
 	var touch=DisplayServer.is_touchscreen_available()
 	if touch:
 		help="Рули пальцем слева" if m in ["walk","ram","hill","boss"] else "Коснись гостя и выбери заказ" if m=="shift" else "Нажми на карту   •   Кнопка — взять" if m=="durak" else "Целься касанием"
-		if m in ["walk","hill","charge"]:
+		if m=="hill" or m=="walk" and g.lv==1:
+			button("ПРЫЖОК","jump",width-195,height-169,174,84,true)
+			button("БРОСОК" if m=="walk" else "ТОРМОЗ","toss" if m=="walk" else "slow",width-195,height-263,174,78)
+		elif m in ["walk","charge"]:
 			button("Разгон" if m=="charge" else "Тормоз","hold" if m=="charge" else "slow",width-202,height-171,175,81,true)
 	chain=shadow_text("",width-209,81,192,43,19,aqua)
 	if m=="shift":
@@ -331,12 +352,16 @@ func make_hud():
 		for i in 3:
 			button(str(i+1)+"   "+g.bar.NAMES[i],"dish"+str(i),cx-318+215*i,height-91,206,69,true)
 	if m=="durak":
-		take_btn=button("ВЗЯТЬ","take",cx+190,height-150,210,62,true)
+		help=""
+		rect(cx-296,sy+62,592,44,ink,15)
+		prompt.move_to_front()
+		var board=CardTable.new()
+		screen.add_child(board)
+		board.setup(self)
+		take_btn=button("ВЗЯТЬ","take",width-188,cy+105,171,58,true)
 		take_btn.visible=false
 	if m=="walk" and g.lv==1:
-		if touch: button("ИК!","hiccup",width-202,height-269,175,81,true)
-		else:
-			help="WASD — идти   •   E — икнуть   •   Пробел — тормоз"
+		help="Слева — движение   •   Иди к бутылке, чтобы поднять" if touch else "WASD — идти   •   Пробел — прыжок   •   E / ЛКМ — бросок"
 	if help: badge(help,cx-307,height-(148 if m=="shift" else 63),614,Color.WHITE,ink,18)
 	if m=="charge":
 		var my=height-215 if touch else height-120
@@ -358,7 +383,7 @@ func coin(amount):
 
 func update_hud():
 	if not g or not screen or g.paused: return
-	effect.visible=not g.reduced and g.buzz>.01 and g.lv in g.ROUTES and g.mode not in ["done","lost"]
+	effect.visible=not g.reduced and g.buzz>.01 and g.lv in g.ROUTES and g.lv!=9 and g.mode not in ["done","lost"]
 	if effect.visible:
 		fx.set_shader_parameter("clock",g.time)
 		fx.set_shader_parameter("amount",g.buzz)
@@ -369,6 +394,10 @@ func update_hud():
 		gain_time-=get_physics_process_delta_time()
 		cash.position.y=cy-48+gain_time*102
 		cash.modulate.a=clampf(gain_time*4,0,1)
+	if g.mode=="finale":
+		var scene=g.durak.finale
+		line.text=scene.caption
+		cinema.set_shader_parameter("fade",smoothstep(scene.end_time-.28,scene.end_time,scene.t))
 	if not is_instance_valid(info): return
 	var m=g.mode
 	var remaining=maxi(0,ceili(40-g.age if m=="shift" else g.LIMIT[g.lv]-g.elapsed))
@@ -385,8 +414,9 @@ func update_hud():
 			if g.lv<=2:
 				text="Рейс %d/3   •   %d м   •   Жизни %d"%[g.stage,maxi(0,ceili(g.finish-g.pos.y-2)),g.lives]
 				if not g.message:
-					prompt.text="Крышки %d/12"%g.caps if g.caps<12 else "★  Цель выполнена"
-					if g.lv==1: prompt.text+="   •   "+("ИК!  %.1f с"%g.hiccup if g.hiccup>0 else "ИК! ГОТОВ")
+					var goal=45 if g.lv==1 else 12
+					prompt.text="Крышки %d/%d"%[g.caps,goal] if g.caps<goal else "★  Цель выполнена"
+					if g.lv==1: prompt.text+="   •   Бутылки %d/4   •   Сбито %d"%[g.street.ammo,g.street.score]
 			else: text=["","","","К мячу","К линии разгона","К приёмке"][g.lv]
 		"football":
 			text="Стёкла %d/24   •   Партия %d/3"%[g.count,g.stage]
@@ -399,12 +429,19 @@ func update_hud():
 		"catch":
 			text="Поймано %d/15   •   Разбито %d/%d"%[g.count,g.misses,8+int(g.rank_id()>=2)]
 			prompt.text="ЗОЛОТАЯ  ×2" if g.count%5==4 else "Полёт  %.2f с"%g.launch_time
-		"hill": text="Сбито %d/%d   •   %d м   •   ×%d"%[g.count,g.Hill.GOAL,maxi(0,ceili(g.finish-g.pos.y)),g.combo]
+		"hill":
+			var target="Сбито %d/%d"%[g.count,g.Hill.GOAL] if g.count<g.Hill.GOAL else "★ %d/%d"%[g.count,g.Hill.PERFECT]
+			if g.count>=g.Hill.PERFECT: target="★ Сбито %d"%g.count
+			text="Этап %d/5   •   %d м   •   %s"%[g.stage,maxi(0,ceili(g.finish-g.pos.y)),target]
+			if not g.message: prompt.text="Бутылки %d/5   •   %d км/ч"%[g.hill.drinks,roundi(g.hill.speed*3.6)]
 		"boss": text="Тамада  %d/18   •   Жизни %d"%[18-g.count,g.lives]
 		"durak":
 			var d=g.durak
-			text="Ты %d • Миньон %d • Колода %d • Козырь %s"%[d.player_hand.size(),d.minion_hand.size(),d.deck.size(),d.suit_name(d.trump)]
-			if is_instance_valid(take_btn): take_btn.visible=d.turn=="player_defend"
+			text="Ты %d   •   Миньон %d   •   Козырь %s"%[d.player_hand.size(),d.minion_hand.size(),d.SUITS[d.trump]]
+			purse.text="Б %d   •   Взято %d"%[g.earnings,g.misses]
+			buzz_bar.visible=false
+			take_btn.visible=d.turn in ["player_defend","player_add"]
+			take_btn.text="ВЗЯТЬ" if d.turn=="player_defend" else "ОТДАТЬ" if d.taking else "БИТО"
 		"shift":
 			text="Банкет %d/%d    •    Ошибки %d"%[g.count,g.bar.target,g.misses] if g.bar.banquet else "Подано %d    •    Ошибки %d"%[g.count,g.misses]
 			var row=g.bar.lanes[g.bar.lane]

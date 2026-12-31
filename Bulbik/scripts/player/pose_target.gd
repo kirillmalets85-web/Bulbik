@@ -26,6 +26,7 @@ var spine_lean := 0.0
 var spine_twist := 0.0
 var spine_side := 0.0
 var head_nod := 0.0
+var head_yaw := 0.0
 
 ## Беговой цикл: амплитуды махов и сгиба колен (градусы), частота (Гц),
 ## покачивание по вертикали (м) и по крену (градусы).
@@ -67,6 +68,7 @@ const DEFAULTS: Dictionary = {
 	&"spine_twist": 0.0,
 	&"spine_side": 0.0,
 	&"head_nod": 0.0,
+	&"head_yaw": 0.0,
 	&"cycle_leg": 0.0,
 	&"cycle_arm": 0.0,
 	&"cycle_knee": 0.0,

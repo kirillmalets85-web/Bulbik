@@ -1,13 +1,8 @@
 extends Node3D
 const P=preload("res://scripts/world/props.gd")
-# Подкидной дурак один на один: Бульбик против миньона.
-# Сцена, правила и интерфейс разделены: этот скрипт строит комнату и карты,
-# хранит колоду и руки, а наружу отдаёт только update(), pose(), play(), take() и click().
+const Finale=preload("res://scripts/showdown.gd")
 const RANKS=["","","","","","","6","7","8","9","10","В","Д","К","Т"]
 const SUITS=["ЧЕРВИ","БУБНЫ","ПИКИ","ТРЕФЫ"]
-const RED="d32c3c"
-const DARK="22294a"
-const CARD_SCALE=1.1
 const HAND_SIZE=6
 
 var g
@@ -21,7 +16,14 @@ var turn=""
 var wait=0.0
 var discard=0
 var player_won=false
-var views={}
+var limit=6
+var taking=false
+var finale
+var board
+var rounds=0
+var stool
+var desk
+var deal_time=0.0
 var minion
 var lamp_glow
 var hop=0.0
@@ -61,7 +63,7 @@ func setup(game):
 	for side in [-1,1]:
 		P.part(props,"box",Vector3(side*2.15,2.14,-5.5),Vector3(.055,1.0,.08),"ffb03a",true)
 		P.part(props,"box",Vector3(0,2.14+side*.44,-5.5),Vector3(4.34,.055,.08),"ffb03a",true)
-	P.sign3(props,Vector3(0,2.13,-5.47),"★  ДУРАК  •  БУЛЬБИК  ★","fff59a",.0054)
+	P.sign3(props,Vector3(0,2.13,-5.47),"★   Буль-Буль   ★","fff59a",.0054)
 	# Афиши по бокам.
 	for side in [-1,1]:
 		P.part(props,"box",Vector3(side*5.15,2.6,-5.68),Vector3(1.5,1.95,.12),"e5c57d")
@@ -74,359 +76,243 @@ func setup(game):
 	shade.rotation.x=PI
 	P.part(props,"cyl",Vector3(2.28,2.85,-.1),Vector3(.19,.13,.19),"ffd467")
 	lamp_glow=P.part(self,"ball",Vector3(2.28,2.3,-.1),Vector3(.32,.32,.32),"fff1b0",true)
-	# Стол.
-	P.part(props,"cyl",Vector3(0,.42,0),Vector3(.5,.84,.5),"6b3a2b")
-	P.part(props,"cyl",Vector3(0,.06,0),Vector3(1.3,.12,1.3),"552c24")
-	P.part(props,"cyl",Vector3(0,.87,0),Vector3(3.5,.14,3.5),"2f7d55")
-	P.part(props,"ring",Vector3(0,.9,0),Vector3(3.74,1.2,3.74),"c98b43")
-	P.part(props,"ring",Vector3(0,.945,0),Vector3(1.25,.28,1.25),"e8c15a",true)
+	desk=P.node(self)
+	P.part(desk,"cyl",Vector3(0,.42,0),Vector3(.5,.84,.5),"6b3a2b")
+	P.part(desk,"cyl",Vector3(0,.06,0),Vector3(1.3,.12,1.3),"552c24")
+	P.part(desk,"cyl",Vector3(0,.87,0),Vector3(4.1,.14,2.44),"17534b")
+	P.part(desk,"ring",Vector3(0,.9,0),Vector3(4.46,1.44,2.68),"a3572e")
+	P.part(desk,"ring",Vector3(0,.945,0),Vector3(3.38,.18,1.95),"4f9b75")
+	for side in [-1,1]:
+		for j in 3:
+			var x=side*(2.95+j*.53)
+			P.part(props,"box",Vector3(x,1.42,-5.13),Vector3(.56,.114,.65),"6f3534")
+			P.snack(props,2,Vector3(x,1.69,-5.12))
+		for j in 4:
+			var pips=P.part(desk,"cyl",Vector3(side*(1.28+j*.076),.974,.49+j*.042),Vector3(.19,.062,.19),"eaa74d" if j%2 else "eb4134")
+			pips.rotation.y=j*.72
+		var key=OmniLight3D.new()
+		key.position=Vector3(2.6*side,2.83,1.55)
+		key.light_color=Color("ffd18c" if side>0 else "ff9669")
+		key.light_energy=.83
+		key.omni_range=5.3
+		add_child(key)
+	stool=P.node(self,Vector3(-3.52,0,-1.1))
+	P.part(stool,"cyl",Vector3(0,.56,0),Vector3(.73,.134,.73),"7a3927")
+	P.part(stool,"cyl",Vector3(0,.655,0),Vector3(.72,.092,.72),"d74641")
+	for x in [-.21,.21]:
+		for z in [-.21,.21]:
+			P.part(stool,"cyl",Vector3(x,.26,z),Vector3(.082,.54,.082),"bf7d3c")
 	P.batch(props)
-	minion=P.fan(self,Vector3(0,0,-2.66),1.64)
+	P.batch(desk)
+	minion=P.fan(self,Vector3(1.46,0,-1.25),1.82)
 	minion.bow=2.0
-	minion.face_towards(Vector3(0,0,4.0))
+	minion.face_towards(Vector3(-1.4,1,1.54))
 	minion.snap_facing()
 
+
 func begin():
-	deck=[]
-	var next_id=0
+	deck.clear()
 	for suit in 4:
 		for rank in range(6,15):
-			deck.append({"rank":rank,"suit":suit,"id":next_id})
-			next_id+=1
+			deck.append({"rank":rank,"suit":suit,"id":deck.size()})
 	deck.shuffle()
-	player_hand=[]
-	minion_hand=[]
-	table=[]
+	player_hand.clear()
+	minion_hand.clear()
+	table.clear()
 	discard=0
 	player_won=false
-	hop=0.0
+	rounds=0
+	deal_time=.62
 	for i in HAND_SIZE:
 		player_hand.append(deck.pop_back())
 		minion_hand.append(deck.pop_back())
 	trump=deck[0].suit
-	attacker="player"
-	turn="player_attack"
-	wait=0.0
-	sort_hands()
-	for key in views.keys():
-		views[key].node.queue_free()
-	views.clear()
-	g.message="ТВОЙ ХОД — АТАКУЙ"
-	g.ui.pop("ДАМА ПИК!")
-	sync(0.0)
-
-func suit_name(s):
-	return SUITS[s]
+	var low=16
+	attacker=["player","minion"].pick_random()
+	for hand in [player_hand,minion_hand]:
+		for card in hand:
+			if card.suit==trump and card.rank<low:
+				low=card.rank
+				attacker="player" if hand==player_hand else "minion"
+	player_hand.sort_custom(card_less)
+	new_trick()
+	g.sound("card")
 
 func card_less(a,b):
-	var ta=1 if a.suit==trump else 0
-	var tb=1 if b.suit==trump else 0
-	if ta!=tb: return ta<tb
-	if a.suit!=b.suit: return a.suit<b.suit
-	return a.rank<b.rank
-
-func sort_hands():
-	player_hand.sort_custom(card_less)
+	if (a.suit==trump)!=(b.suit==trump): return b.suit==trump
+	return a.rank<b.rank if a.suit==b.suit else a.suit<b.suit
 
 func beats(card,other):
-	if card.suit==other.suit: return card.rank>other.rank
-	return card.suit==trump
+	return card.rank>other.rank if card.suit==other.suit else card.suit==trump
 
-func lowest_index(hand):
-	if hand.is_empty(): return -1
-	var best=0
-	for i in hand.size():
-		var c=hand[i]
-		var b=hand[best]
-		var ctr=1 if c.suit==trump else 0
-		var btr=1 if b.suit==trump else 0
-		if ctr<btr or (ctr==btr and c.rank<b.rank): best=i
-	return best
-
-func find_beat(hand,attack):
-	var best=-1
-	for i in hand.size():
-		var c=hand[i]
-		if not beats(c,attack): continue
-		if best<0:
-			best=i
-			continue
-		var b=hand[best]
-		var ctr=1 if c.suit==trump else 0
-		var btr=1 if b.suit==trump else 0
-		if ctr<btr or (ctr==btr and c.rank<b.rank): best=i
-	return best
-
-func draw_up():
-	while player_hand.size()<HAND_SIZE and deck.size()>0:
-		player_hand.append(deck.pop_back())
-	while minion_hand.size()<HAND_SIZE and deck.size()>0:
-		minion_hand.append(deck.pop_back())
-	sort_hands()
-
-func play(index):
-	if g.mode!="durak" or index<0 or index>=player_hand.size(): return false
-	if turn=="player_attack":
-		if not table.is_empty(): return false
-		var card=player_hand.pop_at(index)
-		table.append([card,null])
-		turn="minion_defend"
-		wait=.82
-		g.message="МИНЬОН ДУМАЕТ…"
-		g.sound("pop")
-		return true
-	if turn=="player_defend":
-		var attack=table[0][0]
-		var card=player_hand[index]
-		if not beats(card,attack):
-			g.sound("thud")
-			g.ui.pop("НЕ БЬЁТ!")
-			return false
-		player_hand.remove_at(index)
-		table[0][1]=card
-		g.sound("pop")
-		resolve_beat("player")
-		return true
+func matches(card):
+	for pair in table:
+		if card.rank==pair[0].rank or (pair[1]!=null and pair[1].rank==card.rank): return true
 	return false
 
+func legal(card):
+	match turn:
+		"player_attack": return true
+		"player_add": return table.size()<limit and matches(card)
+		"player_defend": return beats(card,table.back()[0])
+	return false
+
+func value(card):
+	return card.rank+(15 if card.suit==trump else 0)
+
+func best_move(hand):
+	var best=-1
+	var cost=100
+	for i in hand.size():
+		var c=hand[i]
+		if turn.ends_with("defend") and not beats(c,table.back()[0]): continue
+		if turn.ends_with("add") and not matches(c): continue
+		var v=value(c)
+		if turn.ends_with("attack"):
+			for other in hand:
+				if other.id!=c.id and other.rank==c.rank: v-=2
+		if v<cost:
+			best=i
+			cost=v
+	return best
+
+func set_turn(state,delay=0.0):
+	turn=state
+	wait=delay
+	g.message={
+		"player_attack":"Твой ход  •  Выбери карту",
+		"player_defend":"Отбей карту или забери стол",
+		"player_add":"Миньон берёт! Подкинь ещё или отдай" if taking else "Подкинь тот же номинал или нажми «Бито»",
+		"minion_attack":"Ход миньона",
+		"minion_defend":"Миньон отбивается…",
+		"minion_add":"Миньон подкидывает…",
+		"collect":("Забираешь стол" if attacker=="minion" else "Миньон берёт!") if taking else "Бито!",
+	}.get(turn,"")
+
+func new_trick():
+	taking=false
+	rounds+=1
+	limit=mini(HAND_SIZE,minion_hand.size() if attacker=="player" else player_hand.size())
+	set_turn(attacker+"_attack",.69 if attacker=="minion" else 0.0)
+
+func add_or_end():
+	var hand=player_hand if attacker=="player" else minion_hand
+	if table.size()>=limit or not hand.any(matches):
+		set_turn("collect",.63)
+	else:
+		set_turn(attacker+"_add",.61 if attacker=="minion" else 0.0)
+
+func play(index):
+	if g.mode!="durak" or g.paused or index<0 or index>=player_hand.size(): return false
+	if not legal(player_hand[index]):
+		if turn.begins_with("player"):
+			g.sound("thud")
+			g.ui.pop("НЕ БЬЁТ!" if turn=="player_defend" else "НЕТ НА СТОЛЕ!")
+		return false
+	var card=player_hand.pop_at(index)
+	g.sound("card")
+	if turn=="player_defend":
+		table.back()[1]=card
+		add_or_end()
+	else:
+		table.append([card,null])
+		if taking: add_or_end()
+		else: set_turn("minion_defend",.65)
+	return true
+
 func take():
-	if g.mode!="durak" or turn!="player_defend": return false
-	player_hand.append(table[0][0])
-	table.clear()
-	draw_up()
+	if g.paused or g.mode!="durak" or turn!="player_defend": return false
 	g.misses+=1
 	g.drop_combo()
+	taking=true
 	g.sound("thud")
-	g.ui.pop("БЕРУ!")
-	attacker="minion"
-	after_round()
+	add_or_end()
 	return true
 
 func action():
-	take()
+	if g.mode!="durak" or g.paused: return
+	if turn=="player_add": set_turn("collect",.36)
+	elif turn=="player_defend": take()
 
-func resolve_beat(defender):
-	table.clear()
-	discard+=2
-	draw_up()
-	if defender=="player":
-		attacker="player"
-		g.count+=1
-		g.reward(4)
-		g.ui.pop("БИТО!")
-		g.sound("glass")
+func computer():
+	var idx=best_move(minion_hand)
+	hop=1.0
+	if turn=="minion_defend":
+		# Пока есть запас, не тратим старший козырь на одну дешёвую карту.
+		if idx<0 or (deck.size()>6 and table.size()==1 and value(minion_hand[idx])>=27 and table[0][0].rank<10 and minion_hand.size()<=6):
+			taking=true
+			g.sound("boing")
+		else:
+			table.back()[1]=minion_hand.pop_at(idx)
+			g.sound("card")
+		add_or_end()
+	elif idx<0 or (turn=="minion_add" and deck.size()>2 and minion_hand[idx].suit==trump):
+		set_turn("collect",.48)
 	else:
-		attacker="minion"
-		hop=1.0
-		g.sound("thud")
-		g.ui.pop("ОТБИЛСЯ!")
-	after_round()
+		table.append([minion_hand.pop_at(idx),null])
+		g.sound("card")
+		if taking: add_or_end()
+		else: set_turn("player_defend")
 
-func minion_attack():
-	var index=lowest_index(minion_hand)
-	var card=minion_hand.pop_at(index)
-	table.append([card,null])
-	turn="player_defend"
-	g.message="ПОБЕЙ ИЛИ ВОЗЬМИ"
-	hop=1.0
-	g.sound("pop")
-
-func minion_defend():
-	var attack=table[0][0]
-	var index=find_beat(minion_hand,attack)
-	if index>=0:
-		var card=minion_hand.pop_at(index)
-		table[0][1]=card
-		g.sound("pop")
-		resolve_beat("minion")
-		return
-	minion_hand.append(attack)
+func collect_table():
+	var first=player_hand if attacker=="player" else minion_hand
+	var second=minion_hand if attacker=="player" else player_hand
+	var n=table.size()
+	for pair in table:
+		for c in pair:
+			if c==null: continue
+			if taking: second.append(c)
+			else: discard+=1
 	table.clear()
-	draw_up()
-	hop=1.0
-	g.count+=1
-	g.reward(5)
-	g.ui.pop("МИНЬОН БЕРЁТ!")
-	g.sound("boing")
-	after_round()
-
-func after_round():
-	if check_end(): return
+	for hand in [first,second]:
+		while hand.size()<HAND_SIZE and deck: hand.append(deck.pop_back())
+	player_hand.sort_custom(card_less)
+	if not taking: attacker="player" if attacker=="minion" else "minion"
 	if attacker=="player":
-		turn="player_attack"
-		g.message="ТВОЙ ХОД — АТАКУЙ"
-		wait=0.0
-	else:
-		turn="minion_attack"
-		g.message="МИНЬОН АТАКУЕТ"
-		wait=.85
-
-func check_end():
-	var player_empty=player_hand.is_empty()
-	var minion_empty=minion_hand.is_empty()
-	if player_empty:
-		end_game(true)
-		return true
-	if minion_empty:
-		end_game(false)
-		return true
-	return false
+		g.count+=1
+		g.reward(3+n+int(taking))
+	g.sound("card")
+	if player_hand.is_empty() and minion_hand.is_empty():
+		begin()
+		g.ui.pop("НИЧЬЯ! ПЕРЕСДАЧА")
+	elif player_hand.is_empty() or minion_hand.is_empty(): end_game(player_hand.is_empty())
+	else: new_trick()
 
 func end_game(won):
+	if turn=="over": return
 	turn="over"
 	player_won=won
-	g.message=""
-	if won:
-		g.sound("bell")
-		g.ui.pop("МИНЬОН В ДУРАКАХ!")
-		g.change("success")
-	else:
-		g.reason="durak"
-		g.finish_level(false)
+	if not won and not g.reason: g.reason="durak"
+	finale=Finale.new()
+	add_child(finale)
+	finale.setup(g,self,won)
+	g.change("finale")
 
-func update(dt,axis):
-	if turn=="over":
-		animate(dt)
-		sync(dt)
-		if g.mode=="success" and g.age>1.38: g.finish_level()
+func update(dt):
+	if g.mode=="finale":
+		finale.update(dt)
 		return
+	if g.mode!="durak": return
+	deal_time=maxf(0,deal_time-dt)
 	wait-=dt
 	if wait<=0:
-		if turn=="minion_attack": minion_attack()
-		elif turn=="minion_defend": minion_defend()
-	animate(dt)
-	sync(dt)
-
-func animate(dt):
-	hop=maxf(0.0,hop-dt*2.8)
-	if is_instance_valid(minion):
-		minion.position.y=.32*sin(clampf(hop,0.0,1.0)*PI)
-	if is_instance_valid(lamp_glow):
-		lamp_glow.scale=Vector3.ONE*(.44+.035*sin(g.time*3.4))
-
-func click(screen_pos):
-	if g.mode!="durak" or turn not in ["player_attack","player_defend"]: return
-	var best=-1
-	var best_dist=1e9
-	var radius=60.0
-	for i in player_hand.size():
-		var v=views.get("p"+str(player_hand[i].id))
-		if v==null: continue
-		var center=g.cam.unproject_position(v.node.global_position)
-		var edge=g.cam.unproject_position(v.node.global_position+v.node.global_transform.basis.x*.32)
-		var d=center.distance_to(screen_pos)
-		radius=maxf(34.0,center.distance_to(edge)*1.55)
-		if d<radius and d<best_dist:
-			best_dist=d
-			best=i
-	if best>=0: play(best)
-
-func add_suit(parent,suit,at,col):
-	var e=P.node(parent,at)
-	match suit:
-		0:
-			P.part(e,"ball",Vector3(-.06,0,-.04),Vector3(.17,.016,.17),col)
-			P.part(e,"ball",Vector3(.06,0,-.04),Vector3(.17,.016,.17),col)
-			P.part(e,"box",Vector3(0,0,.045),Vector3(.215,.016,.215),col).rotation.y=PI/4
-		1:
-			P.part(e,"box",Vector3.ZERO,Vector3(.26,.016,.26),col).rotation.y=PI/4
-		2:
-			P.part(e,"box",Vector3(0,0,-.03),Vector3(.23,.016,.23),col).rotation.y=PI/4
-			P.part(e,"ball",Vector3(-.06,0,.04),Vector3(.16,.016,.16),col)
-			P.part(e,"ball",Vector3(.06,0,.04),Vector3(.16,.016,.16),col)
-			P.part(e,"box",Vector3(0,0,.15),Vector3(.06,.016,.16),col)
-		3:
-			P.part(e,"ball",Vector3(0,0,-.075),Vector3(.145,.016,.145),col)
-			P.part(e,"ball",Vector3(-.075,0,.025),Vector3(.145,.016,.145),col)
-			P.part(e,"ball",Vector3(.075,0,.025),Vector3(.145,.016,.145),col)
-			P.part(e,"box",Vector3(0,0,.15),Vector3(.055,.016,.17),col)
-
-func build_card(card):
-	var n=Node3D.new()
-	var col=RED if card.suit<2 else DARK
-	P.part(n,"box",Vector3.ZERO,Vector3(.64,.036,.92),"fff4df")
-	P.part(n,"box",Vector3(0,.014,0),Vector3(.58,.02,.86),"fffdf6")
-	var corner=P.node(n,Vector3(-.2,.032,-.3))
-	var top=P.sign3(corner,Vector3.ZERO,RANKS[card.rank],col,.0031)
-	top.rotation.x=-PI/2
-	add_suit(n,card.suit,Vector3(0,.03,.07),col)
-	n.scale=Vector3.ONE*CARD_SCALE
-	return n
-
-func build_back():
-	var n=Node3D.new()
-	P.part(n,"box",Vector3.ZERO,Vector3(.64,.036,.92),"22397a")
-	P.part(n,"box",Vector3(0,.018,0),Vector3(.54,.014,.82),"e8c56a")
-	P.part(n,"box",Vector3(0,.024,0),Vector3(.48,.014,.76),"2f4f9e")
-	P.part(n,"box",Vector3(0,.034,0),Vector3(.2,.014,.2),"f0cf7e").rotation.y=PI/4
-	for sx in [-1,1]:
-		for sz in [-1,1]:
-			P.part(n,"box",Vector3(sx*.17,.033,sz*.27),Vector3(.08,.012,.08),"f0cf7e").rotation.y=PI/4
-	n.scale=Vector3.ONE*CARD_SCALE
-	return n
-
-func sync(dt):
-	var want={}
-	var count=player_hand.size()
-	var step=minf(.68,4.3/maxf(1.0,float(count-1))) if count>1 else .68
-	var defend=turn=="player_defend" and not table.is_empty()
-	for i in count:
-		var card=player_hand[i]
-		var off=i-(count-1)*.5
-		var lift=.1 if defend and beats(card,table[0][0]) else 0.0
-		want["p"+str(card.id)]={"card":card,"up":true,"pos":Vector3(.1+off*step,.88+.06*cos(off*.62)+lift,2.12-.05*absf(off)),"rot":Vector3(.78,-off*.08,-off*.07)}
-	if not table.is_empty():
-		want["ta"]={"card":table[0][0],"up":true,"pos":Vector3(-.36,1.01,-.3),"rot":Vector3(.3,.07,0)}
-		if table[0][1]!=null:
-			want["td"]={"card":table[0][1],"up":true,"pos":Vector3(.36,1.05,-.3),"rot":Vector3(.32,-.1,0)}
-	var backs=minion_hand.size()
-	for i in backs:
-		var card=minion_hand[i]
-		var off=i-(backs-1)*.5
-		want["m"+str(card.id)]={"card":card,"up":false,"pos":Vector3(1.05+off*.25,1.12-absf(off)*.02,-2.05),"rot":Vector3(.78,off*.08,-off*.06)}
-	for j in mini(3,maxi(0,deck.size()-1)):
-		want["deck"+str(j)]={"card":null,"up":false,"pos":Vector3(1.6,.956+j*.045,.04),"rot":Vector3(0,.03*j,0)}
-	if deck.size()>0:
-		want["trump"]={"card":deck[0],"up":true,"pos":Vector3(2.04,.962,.2),"rot":Vector3(.06,PI/2,0)}
-	var keep={}
-	for key in want:
-		var target=want[key]
-		var view=views.get(key)
-		var id=target.card.id if target.card!=null else -1
-		if view==null or view.id!=id or view.up!=target.up:
-			if view!=null: view.node.queue_free()
-			var node=build_card(target.card) if target.up else build_back()
-			add_child(node)
-			node.position=target.pos
-			node.rotation=target.rot
-			view={"node":node,"pos":target.pos,"rot":target.rot,"id":id,"up":target.up}
-			views[key]=view
-		else:
-			view.pos=target.pos
-			view.rot=target.rot
-		keep[key]=true
-	for key in views.keys():
-		if not keep.has(key):
-			views[key].node.queue_free()
-			views.erase(key)
-	if dt>0:
-		var k=1.0-exp(-dt*16.0)
-		for key in views:
-			var view=views[key]
-			view.node.position=view.node.position.lerp(view.pos,k)
-			view.node.rotation=view.node.rotation.lerp(view.rot,k)
+		if turn.begins_with("minion"): computer()
+		elif turn=="collect": collect_table()
+	if g.mode!="durak": return
+	hop=maxf(0,hop-dt*2.8)
+	minion.position.y=.14*sin(hop*PI)
+	lamp_glow.scale=Vector3.ONE*(.4+.02*sin(g.time*3.4))
 
 func pose(p):
-	var celebrating=player_won and g.mode in ["success","done"]
-	var sad=not player_won and g.mode in ["lost"]
-	g.actor.position=Vector3(-2.3,0,1.04)
-	g.actor.rotation.y=-1.12
-	p.arm_down_l=-16 if celebrating else 32
-	p.arm_down_r=-16 if celebrating else 32
-	p.arm_fwd_l=28 if celebrating else 58
-	p.arm_fwd_r=28 if celebrating else 58
-	p.tilt_roll=sin(g.time*(5.0 if celebrating else 3.4))*(9 if celebrating else 4)
-	p.tilt_fwd=15 if sad else 6
-	p.head_nod=24 if sad else -5 if turn=="player_defend" else 0
-	g.flakes.position=Vector3(0,9,20)
-	g.camera_at(Vector3(.2,4.95,8.65),Vector3(0,.98,-.28),46,1.24)
+	if finale:
+		finale.pose(p)
+		return
+	g.actor.position=Vector3(-1.44,.31,-1.19)
+	g.actor.rotation=Vector3(0,-2.36,0)
+	p.arm_down_l=41
+	p.arm_down_r=42
+	p.arm_fwd_l=59
+	p.arm_fwd_r=75
+	p.tilt_roll=sin(g.time*3.4)*3
+	p.head_nod=-8 if turn=="player_defend" else 0
+	g.camera_at(Vector3(0,3.04,5.55),Vector3(0,.91,-.78),37,1.36)
